@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STRUCTURA Office Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work tool for a structural design office: calm, exact, dense only where it helps
+   IDEA   a drawing office register: ruled tables, title-block facts, a stage strip like a sheet index
+   PICTURE the live work itself (stage matrix, task tables) and a drawn sheet preview on approvals
+   COLOUR light theme only: white sheets on cool grey, graphite ink, one engineering blue; green, amber, red only for status
+   TYPE   IBM Plex Sans throughout, IBM Plex Mono for drawing, task and project numbers
+   LAYOUT fixed left navigation + page column up to 1360px; under 1024px the nav becomes a drawer and tables stack */
+:root{color-scheme:light;
+--bg:#f3f5f7;--pn:#ffffff;--pn2:#f8f9fb;
+--ln:#dde1e6;--ln2:#eceff2;
+--ink:#1a1f26;--mu:#5b6470;
+--ac:#1f5bbf;--acb:#1f5bbf;--acs:#eaf1fc;
+--ok:#1a7040;--oks:#e7f3ec;
+--wa:#8a5200;--was:#fbf1e0;
+--ba:#ad2629;--bas:#fbeaea;
+--ne:#4d5560;--nes:#eef0f3;
+--f:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--fm:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.5 var(--f);overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--ac)}
+h1,h2,h3{margin:0;line-height:1.2;letter-spacing:-.01em}
+h1{font-size:24px;font-weight:600}
+h2{font-size:15px;font-weight:600}
+h3{font-size:14.5px;font-weight:600}
+p{margin:0}
+.ic{flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.code{font:500 13px/1.35 var(--fm);color:var(--mu);white-space:nowrap}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mu{color:var(--mu)}
+.sm{font-size:13px}
+[hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* shell */
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100%}
+.side{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--pn);border-right:1px solid var(--ln);padding:16px 12px 14px}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 14px;border-bottom:1px solid var(--ln2);margin-bottom:6px}
+.brand b{display:block;font-size:15px;font-weight:700;letter-spacing:.04em}
+.brand small{display:block;font-size:13px;color:var(--mu);line-height:1.3}
+.logo{width:30px;height:30px;color:var(--ac)}
+.nav{display:flex;flex-direction:column;gap:1px;overflow:auto;flex:1;padding-bottom:8px}
+.nav .grp{font-size:13px;color:var(--mu);padding:12px 10px 4px}
+.nav a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:6px;color:var(--ink);text-decoration:none;font-weight:500}
+.nav a .ic{color:var(--mu)}
+.nav a:hover{background:var(--nes)}
+.nav a[aria-current=page]{background:var(--acs);color:var(--ac)}
+.nav a[aria-current=page] .ic{color:var(--ac)}
+.nav .cnt{margin-left:auto;font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums}
+.who{border-top:1px solid var(--ln2);padding:12px 4px 0;display:grid;gap:6px}
+.who label{font-size:13px;color:var(--mu)}
+.demo{font-size:13px;color:var(--mu);line-height:1.4}
+.topm{display:none}
+.scrim{position:fixed;inset:0;background:rgb(10 12 14/.4);z-index:65}
+.main{padding:26px clamp(16px,3vw,36px) 56px;max-width:1360px;width:100%;outline:0}
+@media(max-width:1024px){
+.app{grid-template-columns:minmax(0,1fr)}
+.side{position:fixed;left:0;top:0;bottom:0;width:280px;z-index:70;transform:translateX(-102%);visibility:hidden;transition:transform .2s ease,visibility .2s;box-shadow:8px 0 30px rgb(0 0 0/.12)}
+.app.nav-open .side{transform:none;visibility:visible}
+.topm{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:30;background:var(--pn);border-bottom:1px solid var(--ln);padding:6px 12px;min-height:56px}
+.topm .t{font-weight:600;flex:1}
+.main{padding-top:20px}
+}
+
+/* page header, panels, layout */
+.ph{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:20px}
+.ph p{margin-top:4px;color:var(--mu)}
+.back{display:inline-flex;align-items:center;gap:4px;color:var(--mu);text-decoration:none;font-size:13.5px;margin-bottom:8px}
+.back:hover{color:var(--ac)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pn{background:var(--pn);border:1px solid var(--ln);border-radius:8px}
+.pn+.pn{margin-top:16px}
+.pn-h{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:13px 16px;border-bottom:1px solid var(--ln)}
+.pn-h p{margin-top:2px;color:var(--mu);font-size:13.5px}
+.pn-b{padding:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:16px;align-items:start}
+.grid2>div{display:grid;gap:16px;align-content:start}
+.grid2 .pn+.pn{margin-top:0}
+.gap{height:16px}
+@media(max-width:1100px){.grid2{grid-template-columns:minmax(0,1fr)}}
+
+/* controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--ln);background:var(--pn);font-weight:500;cursor:pointer;white-space:nowrap;text-decoration:none;color:var(--ink);font-size:14px}
+.btn:hover{background:var(--nes)}
+.btn.pri{background:var(--acb);border-color:var(--acb);color:#fff}
+.btn.pri:hover{background:color-mix(in srgb,var(--acb) 88%,#000)}
+.btn.dan{color:var(--ba)}
+.btn.s{height:30px;padding:0 10px;font-size:13.5px}
+.btn.ghost{border-color:transparent;background:none}
+.btn.ghost:hover{background:var(--nes)}
+.btn.icon{width:36px;padding:0}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.lnk{background:none;border:0;padding:0;color:inherit;font-weight:500;cursor:pointer;text-align:left;font-size:inherit}
+.lnk:hover{color:var(--ac);text-decoration:underline}
+.spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.form{display:grid;gap:16px}
+.fld{display:grid;gap:5px;align-content:start}
+.fld>label,.lbl{font-weight:500;font-size:13.5px}
+.hint{font-size:13px;color:var(--mu)}
+.req{color:var(--ba);margin-left:2px}
+.inp{width:100%;height:38px;padding:0 11px;border:1px solid var(--ln);border-radius:6px;background:var(--pn);font-size:15px}
+textarea.inp{height:auto;min-height:80px;padding:9px 11px;resize:vertical;line-height:1.45}
+select.inp{appearance:none;-webkit-appearance:none;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23878c93' stroke-width='1.8'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
+.inp:focus{border-color:var(--ac);outline:2px solid color-mix(in srgb,var(--ac) 22%,transparent);outline-offset:0}
+.inp[aria-invalid=true]{border-color:var(--ba)}
+.inp:disabled{background:var(--nes);color:var(--mu)}
+input[type=checkbox],input[type=radio]{width:17px;height:17px;accent-color:var(--acb);margin:0;flex:none}
+input[type=range]{width:100%;accent-color:var(--acb)}
+.err{display:flex;gap:6px;align-items:flex-start;color:var(--ba);font-size:13px;line-height:1.35}
+.err .ic{margin-top:1px}
+.frow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.frow.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.checks{display:grid;gap:2px;max-height:184px;overflow:auto;border:1px solid var(--ln);border-radius:6px;padding:6px 10px}
+.chk{display:flex;align-items:center;gap:9px;min-height:32px;cursor:pointer}
+.radio{display:flex;flex-wrap:wrap;gap:8px}
+.radio label{display:flex;align-items:center;gap:8px;border:1px solid var(--ln);border-radius:6px;padding:8px 12px;cursor:pointer;font-weight:500}
+.radio label:has(input:checked){border-color:var(--ac);background:var(--acs)}
+@media(pointer:coarse){.btn,.inp{min-height:44px}.btn.s{min-height:40px}}
+.frow.rep{grid-template-columns:minmax(0,2.2fr) minmax(0,.7fr) minmax(0,.8fr)}
+.frow.b21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+@media(max-width:600px){.frow,.frow.three,.frow.b21{grid-template-columns:minmax(0,1fr)}.frow.rep{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.frow.rep>:first-child{grid-column:1/-1}.inp{font-size:16px}}
+.fbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--ln)}
+.fbar .inp{width:auto;height:34px;font-size:14px}
+.fbar select.inp{max-width:220px}
+.srch{position:relative;flex:1 1 220px;max-width:340px}
+.srch .inp{padding-left:34px;width:100%}
+.srch .ic{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--mu);pointer-events:none}
+.fbar .chk{font-size:14px;margin-left:4px}
+.seg{display:flex;gap:2px;flex-wrap:wrap;padding:10px 12px 0}
+.seg button{height:32px;padding:0 11px;border-radius:6px 6px 0 0;border:0;border-bottom:2px solid transparent;background:none;cursor:pointer;color:var(--mu);font-weight:500;white-space:nowrap}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--ac)}
+.seg .c{margin-left:5px;font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums}
+.seg+.fbar{border-top:1px solid var(--ln);margin-top:-1px}
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--ln);margin-bottom:16px;overflow-x:auto}
+.tabs button{background:none;border:0;padding:10px 0;font-weight:500;color:var(--mu);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;white-space:nowrap}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ac)}
+
+/* data display */
+.tw{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse}
+.t th{font-weight:500;font-size:13px;color:var(--mu);text-align:left;padding:9px 12px;border-bottom:1px solid var(--ln);white-space:nowrap;background:var(--pn2)}
+.t th:first-child,.t td:first-child{padding-left:16px}
+.t th:last-child,.t td:last-child{padding-right:16px}
+.t td{padding:10px 12px;border-bottom:1px solid var(--ln2);vertical-align:middle}
+.t tbody tr:last-child td{border-bottom:0}
+.t tbody tr[data-act]{cursor:pointer}
+.t tbody tr[data-act]:hover td{background:var(--pn2)}
+.t .r{text-align:right}
+.sub{display:block;color:var(--mu);font-size:13px;line-height:1.35;margin-top:1px;font-weight:400}
+#pg-title:focus{outline:none}
+.t .wrapc{min-width:220px}
+@media(max-width:720px){
+.stack thead{display:none}
+.stack tr{display:grid;padding:10px 16px;border-bottom:1px solid var(--ln2)}
+.stack tbody tr:last-child{border-bottom:0}
+.stack td{display:flex;justify-content:space-between;align-items:center;gap:16px;border:0!important;padding:3px 0!important;text-align:right;min-height:30px}
+.stack td::before{content:attr(data-l);color:var(--mu);font-size:13px;text-align:left;flex:none}
+.stack td>.tv{text-align:right;min-width:0}
+.stack td:first-child{display:block;text-align:left;padding-bottom:6px!important}
+.stack td:first-child>.tv{text-align:left}
+.stack td:first-child::before{display:none}
+.stack td:empty{display:none}
+.stack .pb{min-width:150px}
+}
+.bd{display:inline-flex;align-items:center;gap:5px;padding:1px 8px 1px 6px;border-radius:4px;font-size:13px;font-weight:500;white-space:nowrap;line-height:1.6}
+.bd-ok{background:var(--oks);color:var(--ok)}
+.bd-wa{background:var(--was);color:var(--wa)}
+.bd-ba{background:var(--bas);color:var(--ba)}
+.bd-in{background:var(--acs);color:var(--ac)}
+.bd-ne{background:var(--nes);color:var(--ne)}
+.bd-na{color:var(--mu);border:1px dashed var(--ln);padding:0 8px 0 6px}
+.pri-High{color:var(--ba);font-weight:500}
+.pri-Medium{color:var(--wa);font-weight:500}
+.pri-Low{color:var(--mu);font-weight:500}
+.pb{display:flex;align-items:center;gap:9px;min-width:120px}
+.pb i{flex:1;height:6px;border-radius:3px;background:var(--nes);overflow:hidden;min-width:50px}
+.pb b{display:block;height:100%;background:var(--ac);border-radius:3px}
+.pb.ok b{background:var(--ok)}
+.pb.ba b{background:var(--ba)}
+.pb.wa b{background:var(--wa)}
+.pb .num{font-size:13.5px;min-width:3.2em;text-align:right}
+.late{color:var(--ba);font-weight:500}
+.soon{color:var(--wa);font-weight:500}
+.av{width:30px;height:30px;border-radius:50%;background:var(--nes);color:var(--ne);display:inline-grid;place-items:center;font-size:13px;font-weight:600;flex:none;letter-spacing:0}
+.av.l{width:44px;height:44px;font-size:15px}
+.person{display:flex;align-items:center;gap:10px}
+.person .sub{margin-top:0}
+.tv{display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-block;padding:2px 9px;border-radius:4px;background:var(--nes);font-size:13px;color:var(--ne)}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;background:var(--pn);border:1px solid var(--ln);border-radius:8px;overflow:hidden}
+.facts div{padding:11px 16px;border-right:1px solid var(--ln2);border-bottom:1px solid var(--ln2);margin:0 -1px -1px 0}
+.facts dt{font-size:13px;color:var(--mu)}
+.facts dd{margin:2px 0 0;font-weight:500}
+@media(max-width:720px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 18px;margin:0}
+.kv dt{color:var(--mu)}
+.kv dd{margin:0}
+.ls{margin:0;padding:0;list-style:none}
+.ls>li{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--ln2);align-items:flex-start}
+.ls>li:last-child{border-bottom:0}
+.ls .grow{flex:1}
+.ls .meta{font-size:13px;color:var(--mu);margin-top:2px}
+.ls .ic{margin-top:2px}
+.sev3{color:var(--ba)}.sev2{color:var(--wa)}.sev1{color:var(--mu)}
+.alert{display:flex;gap:10px;padding:12px 14px;border-radius:6px;border:1px solid var(--ln);background:var(--pn2);align-items:flex-start;font-size:14px}
+.alert .ic{margin-top:2px}
+.alert.ba{background:var(--bas);border-color:color-mix(in srgb,var(--ba) 30%,transparent)}
+.alert.ba>.ic{color:var(--ba)}
+.alert.wa{background:var(--was);border-color:color-mix(in srgb,var(--wa) 30%,transparent)}
+.alert.wa>.ic{color:var(--wa)}
+.alert.ok{background:var(--oks);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}
+.alert.ok>.ic{color:var(--ok)}
+.alert.in{background:var(--acs);border-color:color-mix(in srgb,var(--ac) 25%,transparent)}
+.alert.in>.ic{color:var(--ac)}
+.alert b{display:block}
+.empty{padding:44px 20px;text-align:center;color:var(--mu)}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px;font-weight:600}
+.empty .btn{margin-top:14px}
+.sk{height:12px;border-radius:4px;background:linear-gradient(90deg,var(--nes),var(--pn2),var(--nes));background-size:200% 100%;animation:shim 1.1s linear infinite}
+@keyframes shim{to{background-position:-200% 0}}
+
+/* kpi strip */
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:16px;overflow:hidden}
+.kpis.k4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi{display:block;text-align:left;padding:14px 16px;background:none;border:0;border-right:1px solid var(--ln2);cursor:pointer;color:inherit;font:inherit}
+.kpi:last-child{border-right:0}
+.kpi:hover{background:var(--pn2)}
+.kpi>span{display:block;color:var(--mu);font-size:13.5px}
+.kpi b{display:block;font-size:26px;line-height:1.25;font-weight:600;letter-spacing:-.02em;margin:3px 0 2px;font-variant-numeric:tabular-nums}
+.kpi small{display:block;font-size:13px;color:var(--mu)}
+.kpi.bad b{color:var(--ba)}
+.kpi.ok b{color:var(--ok)}
+@media(max-width:900px){.kpis,.kpis.k4{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{border-right:0;border-bottom:1px solid var(--ln2)}.kpi:nth-child(odd){border-right:1px solid var(--ln2)}.kpis>.kpi:last-child:nth-child(odd){grid-column:1/-1;border-right:0}}
+
+/* stage strip and matrix */
+.strip{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin:0;padding:0}
+.strip li{list-style:none;display:grid;gap:7px;align-content:start}
+.strip i{display:block;height:6px;border-radius:3px;background:var(--ln)}
+.strip .s-done i{background:var(--ok)}
+.strip .s-active i{background:var(--ac)}
+.strip .s-review i{background:var(--wa)}
+.strip .s-hold i{background:repeating-linear-gradient(45deg,var(--ne) 0 3px,transparent 3px 6px)}
+.strip .s-na i{background:none;border:1px dashed var(--ln)}
+.strip span{font-size:13px;line-height:1.3;color:var(--mu)}
+.strip span b{display:block;color:var(--ink);font-weight:500}
+.strip .s-na span b{color:var(--mu);font-weight:400}
+@media(max-width:720px){.strip{grid-template-columns:minmax(0,1fr)}.strip li{grid-template-columns:6px minmax(0,1fr);gap:12px}.strip i{height:auto;min-height:36px}}
+.mxw{overflow-x:auto}
+.mx{border-collapse:separate;border-spacing:0;width:100%}
+.mx th{font-weight:500;font-size:13px;color:var(--mu);padding:10px 4px;border-bottom:1px solid var(--ln);text-align:center;vertical-align:bottom;line-height:1.3;background:var(--pn2)}
+.mx th b{display:block;color:var(--ink);font-weight:600}
+.mx td{padding:5px 3px;border-bottom:1px solid var(--ln2);text-align:center}
+.mx tbody tr:last-child td{border-bottom:0}
+.mx td:first-child,.mx th:first-child{text-align:left;position:sticky;left:0;background:var(--pn);z-index:1;padding-left:16px;padding-right:12px;min-width:210px}
+.mx th:first-child{background:var(--pn2)}
+.mx td:last-child,.mx th:last-child{padding-right:12px}
+.cell{width:100%;min-width:62px;height:40px;border-radius:5px;border:1px solid transparent;display:grid;place-items:center;cursor:pointer;background:var(--nes);color:var(--ne)}
+.cell:hover{border-color:var(--mu)}
+.cell.done{background:var(--oks);color:var(--ok)}
+.cell.active{background:var(--acs);color:var(--ac);border-color:color-mix(in srgb,var(--ac) 35%,transparent)}
+.cell.review{background:var(--was);color:var(--wa)}
+.cell.hold{background:repeating-linear-gradient(45deg,var(--nes) 0 5px,var(--pn) 5px 10px);color:var(--ne);border-color:var(--ln)}
+.cell.na{background:none;border:1px dashed var(--ln);color:var(--mu)}
+.cell.lt{border:2px solid var(--ba)}
+@media(max-width:720px){.mx td:first-child,.mx th:first-child{min-width:150px;padding-left:12px}.cell{min-width:46px}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mu);align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend .cell{width:22px;min-width:22px;height:18px;cursor:default;border-radius:4px}
+
+/* overlays */
+.ov{position:fixed;inset:0;background:rgb(10 12 14/.38);z-index:40}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(580px,100%);background:var(--pn);border-left:1px solid var(--ln);z-index:50;display:flex;flex-direction:column;box-shadow:-10px 0 30px rgb(0 0 0/.1);animation:dr .18s ease-out}
+@keyframes dr{from{transform:translateX(28px);opacity:.5}}
+.dw-h{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:18px 20px 16px;border-bottom:1px solid var(--ln)}
+.dw-h h2{font-size:18px;margin-top:4px}
+.dw-h p{color:var(--mu);font-size:13.5px;margin-top:4px}
+.dw-b{flex:1;overflow:auto;padding:18px 20px 24px;display:grid;gap:22px;align-content:start}
+.dw-b section{display:grid;gap:10px}
+.dw-f{display:flex;gap:8px;justify-content:flex-end;padding:12px 20px;border-top:1px solid var(--ln);flex-wrap:wrap;background:var(--pn2)}
+.dw-f .sp{flex:1}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,calc(100% - 32px));max-height:calc(100% - 48px);display:flex;flex-direction:column;background:var(--pn);border:1px solid var(--ln);border-radius:10px;z-index:60;box-shadow:0 14px 44px rgb(0 0 0/.2)}
+.modal.n{width:min(480px,calc(100% - 32px))}
+.modal .dw-b{padding:18px 20px}
+@media(max-width:600px){.modal,.modal.n{left:0;right:0;top:auto;bottom:0;transform:none;width:100%;max-height:94%;border-radius:12px 12px 0 0}}
+.toasts{position:fixed;bottom:20px;right:20px;display:grid;gap:8px;z-index:90;width:min(400px,calc(100% - 32px))}
+.toast{display:flex;gap:10px;align-items:flex-start;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0/.18);font-size:14px;animation:dr .18s ease-out}
+.toast .ic{margin-top:2px}
+.toast.bad{background:var(--ba);color:#fff}
+.tl{list-style:none;margin:0;padding:0}
+.tl>li{position:relative;padding:0 0 18px 22px;border-left:1px solid var(--ln);margin-left:5px}
+.tl>li:last-child{border-left-color:transparent;padding-bottom:0}
+.tl>li::before{content:'';position:absolute;left:-6px;top:4px;width:11px;height:11px;border-radius:50%;background:var(--pn);border:2px solid var(--mu)}
+.tl>li.ok::before{border-color:var(--ok);background:var(--ok)}
+.tl>li.ba::before{border-color:var(--ba)}
+.tl>li.wa::before{border-color:var(--wa)}
+.tl .meta{font-size:13px;color:var(--mu)}
+.cmt{background:var(--pn2);border:1px solid var(--ln2);border-radius:6px;padding:9px 12px;margin-top:6px;font-size:14px}
+.cmt .meta{margin-bottom:2px}
+
+/* page-specific */
+div.kpi:hover{background:none}
+.entry{border:1px solid var(--ln2);border-radius:8px;padding:14px;margin:0;display:grid;gap:12px;background:var(--pn2)}
+.row-x{display:flex;justify-content:flex-end;margin-top:-6px}
+#rep-rows .entry:only-child .row-x{display:none}
+.ap{display:grid;grid-template-columns:minmax(250px,1fr) minmax(0,2.3fr);gap:16px;align-items:start}
+.ap-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:1100px){.ap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){.ap-grid{grid-template-columns:minmax(0,1fr)}}
+.qi{display:grid;gap:2px;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;padding:11px 16px 11px 13px;cursor:pointer;color:inherit;font:inherit;font-weight:500}
+.qi:hover{background:var(--pn2)}
+.qi[aria-pressed=true]{background:var(--acs);border-left-color:var(--ac)}
+.qi .meta{font-size:13px;color:var(--mu);font-weight:400}
+.mis{display:grid;grid-template-columns:210px minmax(0,1fr);gap:16px;align-items:start}
+.mis-sel{display:none}
+@media(max-width:900px){.mis{grid-template-columns:minmax(0,1fr)}.mis-nav{display:none}.mis-sel{display:block;max-width:360px}}
+.bars{display:grid;gap:9px}
+.bar{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr) max-content;gap:12px;align-items:center}
+.bar .bl{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar i{display:block;height:14px;background:var(--nes);border-radius:3px}
+.bar i b{display:block;height:100%;background:var(--ac);border-radius:3px}
+.bar i b.ok{background:var(--ok)}.bar i b.wa{background:var(--wa)}.bar i b.ba{background:var(--ba)}
+.bar .num{font-size:13.5px;min-width:4.5em;text-align:right}
+@media(max-width:520px){.bar{grid-template-columns:minmax(0,1fr) max-content;gap:4px 12px}.bar .bl{grid-column:1/-1}}
+.att td{vertical-align:middle}
+.att .fld{gap:4px}
+@media(max-width:720px){.att td .fld{min-width:0!important;width:62%}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-dash" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="9" rx="1"/><rect x="13.5" y="3.5" width="7" height="5" rx="1"/><rect x="13.5" y="11.5" width="7" height="9" rx="1"/><rect x="3.5" y="15.5" width="7" height="5" rx="1"/></symbol>
+<symbol id="i-projects" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l2 2h7.2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-workflow" viewBox="0 0 24 24"><rect x="3" y="4" width="6.5" height="5" rx="1"/><rect x="14.5" y="4" width="6.5" height="5" rx="1"/><rect x="8.75" y="15" width="6.5" height="5" rx="1"/><path d="M9.5 6.5h5M17.75 9v2.5a1 1 0 0 1-1 1H12V15"/></symbol>
+<symbol id="i-tasks" viewBox="0 0 24 24"><path d="M10 6.5h10M10 12h10M10 17.5h10M4 6.5l1.2 1.2L7.5 5.4M4 12l1.2 1.2 2.3-2.3M4 17.5l1.2 1.2 2.3-2.3"/></symbol>
+<symbol id="i-reports" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 10h7M8.5 13.5h7M8.5 17h4"/></symbol>
+<symbol id="i-employees" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></symbol>
+<symbol id="i-drawings" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M13 20v-5h8M6 13l3.5-4.5L13 13"/></symbol>
+<symbol id="i-approvals" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.8 2.8L16.2 9.8"/></symbol>
+<symbol id="i-mis" viewBox="0 0 24 24"><path d="M3 20.5h18M6.5 17v-6M11.5 17V5.5M16.5 17V9"/></symbol>
+<symbol id="i-admin" viewBox="0 0 24 24"><path d="M4.5 20.5V5a1 1 0 0 1 1-1h8.5a1 1 0 0 1 1 1v15.5M15 9h3.5a1 1 0 0 1 1 1v10.5M3 20.5h18M8 8h3.5M8 12h3.5M8 16h3.5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></symbol>
+<symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/></symbol>
+<symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 5.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M10 9v6M14 9v6"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M7 12h10"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5V4M7 9l5-5 5 5M4 20h16"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5L10 14M20.5 3.5L14 20.5l-4-6.5-6.5-4z"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+<symbol id="i-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V5.5a1.5 1.5 0 0 0-1.5-1.5H5.5A1.5 1.5 0 0 0 4 5.5V14a1.5 1.5 0 0 0 1.5 1.5h3"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5zM14 3.5v5h5"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+<symbol id="i-frame" viewBox="0 0 32 32"><path d="M3 28h26" stroke-width="2"/><path d="M6 28V13l10-7 10 7v15" stroke-width="2.2"/><path d="M6 13h20M11 9.5V28M16 6v22M21 9.5V28" stroke-width="1.2" opacity=".55"/></symbol>
+</svg>
+
+<div class="app" id="app">
+  <aside class="side" id="side" aria-label="Main navigation">
+    <div class="brand">
+      <svg class="logo ic" aria-hidden="true"><use href="#i-frame"/></svg>
+      <div><b>STRUCTURA</b><small>Office &amp; project management</small></div>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="who">
+      <label for="role">Viewing as</label>
+      <select id="role" class="inp"></select>
+      <p class="demo">Demo prototype with sample data. Your changes stay until the page is reloaded.</p>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim" data-act="nav-close" hidden></div>
+  <div>
+    <header class="topm">
+      <button class="btn ghost icon" data-act="nav-open" aria-label="Open menu" aria-controls="side"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <span class="t" id="topttl">Dashboard</span>
+      <span class="av" id="topav" aria-hidden="true"></span>
+    </header>
+    <main class="main" id="main" tabindex="-1">
+      <div class="pn pn-b"><div class="sk" style="width:40%"></div><div class="gap"></div><div class="sk"></div><div class="gap"></div><div class="sk" style="width:70%"></div></div>
+    </main>
+  </div>
+</div>
+<div id="ov" class="ov" hidden data-act="close-top"></div>
+<aside id="drawer" class="drawer" hidden role="dialog" aria-modal="true" aria-labelledby="dw-t"></aside>
+<div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="md-t"></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script>
+{
+'use strict';
+/* ---------- helpers ---------- */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const T0=new Date();T0.setHours(0,0,0,0);
+const TODAY=iso(T0);
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const D=n=>addDays(TODAY,n);
+const diff=(a,b)=>Math.round((parse(a)-parse(b))/864e5);
+const fmt=s=>s?parse(s).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'—';
+const fmtY=s=>s?parse(s).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'—';
+const fmtW=s=>parse(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+const fmtLong=s=>parse(s).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const rel=s=>{const n=diff(s,TODAY);return n===0?'today':n===1?'tomorrow':n===-1?'yesterday':n>0?`in ${n} days`:`${-n} days ago`};
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+const hhmm=m=>{m=Math.round(m);const h=Math.floor(m/60)%24,mm=m%60;return `${((h+11)%12)+1}:${pad(mm)} ${h>=12?'PM':'AM'}`};
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const isWork=s=>parse(s).getDay()!==0;
+const prevWork=s=>{let d=addDays(s,-1);while(!isWork(d))d=addDays(d,-1);return d};
+const plural=(n,w,p)=>`${n} ${n===1?w:(p||w+'s')}`;
+let seed=20261205;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const DUE_MIN=18*60+30; /* daily report deadline 6:30 PM */
+
+/* ---------- people & roles ---------- */
+const EMP=[
+ {id:'E01',name:'Anand Deshpande',des:'Project Manager',grp:'Engineering',skills:['PEB design','STAAD.Pro','Client coordination'],joined:'2016-06-01',mgr:'U0',tech:true},
+ {id:'E02',name:'Priya Joshi',des:'Senior Design Engineer (Checker)',grp:'Engineering',skills:['Design checking','IS 800 steel design','Connection design'],joined:'2018-01-15',mgr:'U0',tech:true},
+ {id:'E03',name:'Rohit Patil',des:'Design Engineer',grp:'Engineering',skills:['STAAD.Pro','Frame analysis','Foundation design'],joined:'2021-07-05',mgr:'E01',tech:true},
+ {id:'E04',name:'Sneha Kale',des:'Design Engineer',grp:'Engineering',skills:['Bracing systems','Crane girders','STAAD.Pro'],joined:'2022-02-14',mgr:'E01',tech:true},
+ {id:'E05',name:'Amit Shinde',des:'Design Engineer',grp:'Engineering',skills:['RCC foundations','ETABS','Plinth beams'],joined:'2023-08-01',mgr:'E01',tech:true},
+ {id:'E06',name:'Vikas Jadhav',des:'Senior Draughtsman',grp:'Drafting',skills:['AutoCAD','Tekla Structures','GA drawings'],joined:'2017-03-20',mgr:'E01',tech:true},
+ {id:'E07',name:'Pooja Gaikwad',des:'Draughtsman',grp:'Drafting',skills:['AutoCAD','Connection detailing'],joined:'2022-09-12',mgr:'E06',tech:true},
+ {id:'E08',name:'Sachin More',des:'Draughtsman',grp:'Drafting',skills:['AutoCAD','Purlin and sheeting layouts'],joined:'2020-11-02',mgr:'E06',tech:true},
+ {id:'E09',name:'Neha Bhosale',des:'Draughtsman',grp:'Drafting',skills:['AutoCAD','Tekla Structures'],joined:'2024-04-08',mgr:'E06',tech:true},
+ {id:'E10',name:'Kavita Pawar',des:'Office Administrator',grp:'Administration',skills:['Accounts','HR records','Purchase'],joined:'2019-05-06',mgr:'U0',tech:false},
+];
+const OWNER={id:'U0',name:'Rajesh Kulkarni',des:'Principal Consultant',grp:'Management',skills:['Structural design','Stability certification'],joined:'2009-04-01'};
+const who=id=>id==='U0'?OWNER:EMP.find(e=>e.id===id);
+const nm=id=>who(id)?.name||'—';
+const first=id=>nm(id).split(' ')[0];
+const ini=id=>nm(id).split(' ').map(w=>w[0]).join('').slice(0,2);
+const TECH=EMP.filter(e=>e.tech);
+const CAP=48; /* hours per week: 6 days x 8 h */
+
+const ALLNAV=['dash','projects','workflow','tasks','reports','drawings','approvals','employees','mis','admin'];
+const ROLES={
+ owner:{label:'Owner',user:'U0',nav:ALLNAV,can:['project','assign','stage','override','review','issue','leave','office','team','upload']},
+ pm:{label:'Project Manager',user:'E01',nav:ALLNAV.filter(n=>n!=='admin'),can:['project','assign','stage','override','issue','team','upload','report']},
+ checker:{label:'Checker',user:'E02',nav:['dash','projects','workflow','tasks','reports','drawings','approvals'],can:['review','upload','report']},
+ engineer:{label:'Design Engineer',user:'E03',nav:['dash','projects','workflow','tasks','reports','drawings'],can:['upload','report']},
+ draughtsman:{label:'Draughtsman',user:'E07',nav:['dash','projects','workflow','tasks','reports','drawings'],can:['upload','report']},
+ admin:{label:'Administrator',user:'E10',nav:['dash','employees','reports','mis','admin'],can:['leave','office','team']},
+};
+
+/* ---------- workflow ---------- */
+const STG=[
+ {n:1,name:'Architect Layout Review',short:'Layout review',kind:'eng'},
+ {n:2,name:'Foundation Layout',short:'Foundation',kind:'eng'},
+ {n:3,name:'Plinth Beam Design',short:'Plinth beam',kind:'eng',opt:true},
+ {n:4,name:'General Arrangements',short:'GA',kind:'drf'},
+ {n:5,name:'Primary Structure Drawing',short:'Primary',kind:'eng'},
+ {n:6,name:'Secondary Structure Drawing',short:'Secondary',kind:'drf'},
+ {n:7,name:'Purlin Drawing',short:'Purlin',kind:'drf'},
+ {n:8,name:'Sheeting Design',short:'Sheeting',kind:'drf',opt:true},
+ {n:9,name:'Stability Letter Submission',short:'Stability letter',kind:'chk'},
+];
+const PRED={1:[],2:[1],3:[2],4:[3],5:[4],6:[5],7:[5],8:[6,7],9:[8]};
+const SEG=[[1],[2],[3],[4],[5],[6,7],[8],[9]],WT=[1,1.2,1,1.4,1.8,1.4,.9,.6];
+const sname=n=>STG[n-1]?.name||'—';
+
+const PROJ=[
+ {id:'PRJ-26-031',title:'Cold chain warehouse, 60 × 120 m',client:'Sahyadri Cold Chain Pvt. Ltd.',site:'Chakan MIDC, Pune',pm:'E01',start:-38,due:18,pri:'High',team:{eng:'E03',drf:'E06',chk:'E02'},done:4,active:[5]},
+ {id:'PRJ-26-034',title:'Forging shop with 10 t EOT crane',client:'Deccan Forgings Ltd.',site:'Ranjangaon MIDC, Pune',pm:'E01',start:-11,due:40,pri:'High',team:{eng:'E05',drf:'E07',chk:'E02'},done:1,active:[2]},
+ {id:'PRJ-26-036',title:'Assembly shop extension, 36 × 84 m',client:'Vardhan Auto Components Pvt. Ltd.',site:'Talegaon MIDC, Pune',pm:'E01',start:-45,due:9,pri:'High',team:{eng:'E04',drf:'E08',chk:'E02'},done:5,active:[6],review:[7]},
+ {id:'PRJ-26-038',title:'Logistics hub, twin-bay portal frame',client:'Meridian Logistics Parks',site:'Bhiwandi, Thane',pm:'E01',start:-3,due:62,pri:'Medium',team:{eng:'E03',drf:'E09',chk:'E02'},done:0,active:[1]},
+ {id:'PRJ-26-029',title:'Packaging warehouse, 40 × 96 m',client:'Nirmal Pharmapack Pvt. Ltd.',site:'Sinnar MIDC, Nashik',pm:'U0',start:-60,due:3,pri:'High',team:{eng:'E05',drf:'E08',chk:'E02'},done:8,active:[9]},
+ {id:'PRJ-26-035',title:'Dairy processing plant shed',client:'Krishna Valley Dairy Co-op',site:'Satara MIDC',pm:'E01',start:-23,due:25,pri:'Medium',team:{eng:'E03',drf:'E06',chk:'E02'},done:3,active:[4]},
+ {id:'PRJ-26-040',title:'Cold storage shed with mezzanine',client:'Godavari Agro Foods',site:'Waluj MIDC, Chh. Sambhajinagar',pm:'E01',start:-20,due:30,pri:'Medium',team:{eng:'E05',drf:'E09',chk:'E02'},done:2,hold:[3],skip:[8],holdReason:'Waiting for the revised architect layout. The client moved the mezzanine grid.'},
+ {id:'PRJ-26-022',title:'Fabrication workshop, 24 × 60 m',client:'Shree Ganesh Engineering Works',site:'Bhosari MIDC, Pune',pm:'U0',start:-74,due:-10,pri:'Low',team:{eng:'E03',drf:'E06',chk:'E02'},done:9},
+];
+
+function buildStages(p){
+ const s0=D(p.start),total=diff(D(p.due),s0),sum=WT.reduce((a,b)=>a+b,0),win={};
+ let acc=0;
+ SEG.forEach((seg,i)=>{const a=Math.round(acc/sum*total);acc+=WT[i];const b=Math.round(acc/sum*total);seg.forEach(n=>win[n]=[addDays(s0,a),addDays(s0,Math.max(a,b-1))])});
+ const J=[0,1,-1,2,1,0,1,-1,0];
+ return STG.map(st=>{
+  const n=st.n,[ps,pe]=win[n];
+  const owner=n===9?p.team.chk:st.kind==='drf'?p.team.drf:p.team.eng;
+  const r={n,status:'todo',owner,reviewer:n===9?'U0':p.team.chk,ps,pe,as:null,ae:null,override:null};
+  const cap=x=>diff(x,TODAY)>0?D(-1):x;
+  if(p.skip?.includes(n))r.status='na';
+  else if(n<=p.done){r.status='done';r.as=cap(addDays(ps,Math.min(0,J[n-1])));r.ae=cap(addDays(pe,J[n-1]));}
+  else if(p.active?.includes(n)){r.status='active';r.as=cap(ps);}
+  else if(p.review?.includes(n)){r.status='review';r.as=cap(ps);}
+  else if(p.hold?.includes(n)){r.status='hold';r.as=cap(ps);}
+  return r;
+ });
+}
+
+/* ---------- tasks ---------- */
+const WD=n=>{let d=D(n);if(!isWork(d))d=addDays(d,n<0?-1:1);return d};
+const TK=(id,p,s,title,owner,contrib,pri,status,prog,est,logged,start,due,deps,desc)=>({id,p,s,title,owner,contrib,pri,status,prog,est,logged,start:WD(start),due:WD(due),base:WD(due),deps,desc,comments:[],dueLog:[]});
+const TASKS=[
+ TK('TSK-101','PRJ-26-031',5,'Main frame analysis in STAAD.Pro with revised wind loads','E03',['E02'],'High','In progress',70,24,17,-6,2,[],'Re-run frames 1–11 for wind as per IS 875 Part 3 (basic wind speed 39 m/s, terrain category 2). Check deflection limits for the cold-room ceiling.'),
+ TK('TSK-102','PRJ-26-031',5,'Rafter and column fabrication drawings, frames 1–11','E06',['E09'],'High','In progress',45,32,15,-4,5,[],'Fabrication drawings for main frames with haunch, splice and base plate details. Follow member sizes from TSK-101.'),
+ TK('TSK-103','PRJ-26-031',5,'End-wall framing and gable column details','E09',[],'Medium','Not started',0,12,0,2,6,['TSK-101'],'Gable columns at 6 m spacing with wind posts at the dock door openings.'),
+ TK('TSK-104','PRJ-26-031',4,'General arrangement drawings: plan, elevations, sections','E06',['E07'],'High','Completed',100,20,22,-16,-8,[],'GA set for client approval, including dock levellers and canopy outline.'),
+ TK('TSK-111','PRJ-26-034',1,'Architect layout review: crane bay clearances and grid','E05',[],'High','Completed',100,8,9,-11,-6,[],'Confirm hook height for the 10 t EOT crane and the column grid against the architect layout.'),
+ TK('TSK-112','PRJ-26-034',2,'Isolated footing design, grids A–F / 1–14','E05',['E03'],'High','In progress',55,20,11,-5,-1,[],'Design isolated footings for SBC 200 kN/m² from the soil report. Crane column footings to take the surge and braking loads.'),
+ TK('TSK-113','PRJ-26-034',2,'Foundation layout and anchor bolt plan','E07',['E05'],'High','In progress',30,16,5,-3,4,['TSK-112'],'Foundation layout drawing with anchor bolt plan and pedestal schedule.'),
+ TK('TSK-114','PRJ-26-034',5,'Crane girder design for 10 t EOT, 22.5 m span','E04',[],'Medium','Not started',0,18,0,6,14,[],'Crane girder and surge girder design with fatigue check. Crane data from the vendor quotation.'),
+ TK('TSK-121','PRJ-26-036',6,'Wind bracing and flange bracing details','E04',['E07'],'High','In progress',60,18,12,-7,-1,[],'Roof and side-wall bracing with flange braces at every second purlin. Match the purlin pitch from TSK-123.'),
+ TK('TSK-122','PRJ-26-036',6,'Side girts and sag rod layout','E07',[],'High','In progress',40,14,6,-3,2,[],'Girt layout for both long walls, including openings for two rolling shutters.'),
+ TK('TSK-123','PRJ-26-036',7,'Purlin layout: Z 200 × 2.0 at 1.4 m c/c','E08',['E04'],'High','In review',100,12,13,-6,0,[],'Purlin layout with lap lengths and cleat details. Sent to Priya for checking as drawing 036-S-501.'),
+ TK('TSK-124','PRJ-26-036',8,'Roof and wall sheeting layout, 0.5 mm TCT profile','E08',[],'Medium','Not started',0,10,0,3,6,['TSK-121','TSK-123'],'Sheeting layout with ridge, gutter and flashing details. Skylight sheets at every fourth bay.'),
+ TK('TSK-125','PRJ-26-036',9,'Stability letter and design basis report','E02',['U0'],'Medium','Not started',0,8,0,6,9,['TSK-124'],'Stability letter for the MIDC building permission, with the design basis report attached.'),
+ TK('TSK-131','PRJ-26-038',1,'Check architect grid and levels against site survey','E03',[],'Medium','In progress',25,8,2,-2,2,[],'Compare the architect grid and plinth levels with the contour survey. Report differences to the architect.'),
+ TK('TSK-132','PRJ-26-038',1,'Design basis note: roof live load, wind, collateral load','E03',['E02'],'Low','Not started',0,6,0,1,5,[],'Load basis note for client sign-off before analysis starts.'),
+ TK('TSK-141','PRJ-26-029',9,'Stability letter for Sinnar factory licence submission','E02',['E01'],'High','In progress',80,6,5,-2,1,[],'Stability letter on letterhead with the structural design summary, signed by the principal.'),
+ TK('TSK-142','PRJ-26-029',8,'Sheeting design and fastener schedule','E08',[],'Medium','Completed',100,10,10,-12,-5,[],'Roof sheeting check for wind uplift and fastener schedule.'),
+ TK('TSK-143','PRJ-26-029',9,'Issue final drawing set with transmittal','E06',[],'Medium','Not started',0,4,0,1,3,['TSK-141'],'Compile the final set (14 sheets) and transmittal for the client and the MIDC submission.'),
+ TK('TSK-151','PRJ-26-040',3,'Plinth beam design for revised mezzanine grid','E05',[],'Medium','On hold',20,12,3,-6,4,[],'On hold until the revised architect layout arrives.'),
+ TK('TSK-152','PRJ-26-040',2,'Foundation layout revision for cold-room slab','E09',['E05'],'Low','Completed',100,10,11,-14,-9,[],'Revised foundation layout with the insulated cold-room slab recess.'),
+ TK('TSK-161','PRJ-26-035',4,'GA drawings: processing hall and CIP room','E06',['E07'],'High','In progress',50,24,12,-5,3,[],'General arrangement for the processing hall, CIP room and the chiller platform.'),
+ TK('TSK-162','PRJ-26-035',4,'Check GA against equipment layout from process consultant','E05',[],'Medium','In review',100,6,6,-3,0,[],'Check column positions against the pasteuriser and silo foundations in the process layout.'),
+ TK('TSK-163','PRJ-26-035',3,'Plinth beam design and schedule','E03',[],'Medium','Completed',100,10,9,-10,-4,[],'Plinth beams for 230 mm brick wall load.'),
+ TK('TSK-164','PRJ-26-035',5,'Portal frame analysis, 30 m clear span','E03',[],'Medium','Not started',0,20,0,4,12,['TSK-161'],'Portal frame analysis with tapered rafters and the chiller platform loads.'),
+ TK('TSK-171','PRJ-26-022',9,'Stability letter issued to client','E02',['U0'],'Low','Completed',100,6,6,-16,-12,[],'Final stability letter for the fabrication workshop.'),
+];
+TASKS.find(t=>t.id==='TSK-121').comments.push({by:'E02',at:D(-1),time:16*60+40,text:'Use ISA 50×50×5 for the flange braces and keep them at every second purlin. Bracing in bay 2 can stay as rod bracing.'});
+TASKS.find(t=>t.id==='TSK-131').comments.push({by:'E01',at:D(-1),time:11*60+5,text:'I have asked Meridian for the contour survey again. Start the load basis note in the meantime.'});
+TASKS.find(t=>t.id==='TSK-112').comments.push({by:'E01',at:D(0),time:10*60+20,text:'Client needs the foundation drawing on Monday for the excavation contractor. Please prioritise grids 9–14.'});
+
+/* ---------- drawings ---------- */
+const DW=(no,title,p,s,rev,status,by,chk,date,note,rework,issue)=>({no,title,p,s,rev,status,by,chk,date:D(date),note,rework:rework||{},issue:issue?{date:D(issue[0]),to:issue[1],tr:issue[2]}:null,file:`${no}_R${rev}.pdf`});
+const DRAW=[
+ DW('031-S-101','Foundation layout and anchor bolt plan','PRJ-26-031',2,2,'Issued','E06','E02',-21,'Anchor bolt length revised to 600 mm after vendor comment',{0:'Pedestal sizes on grid C do not match the calculation. Please update to 450 × 450.'},[-18,'Sahyadri Cold Chain, site team','TR-031-03']),
+ DW('031-S-121','Plinth beam layout and schedule','PRJ-26-031',3,1,'Issued','E06','E02',-15,'Beam PB-7 depth increased to 450 mm',null,[-13,'Sahyadri Cold Chain, site team','TR-031-04']),
+ DW('031-S-201','General arrangement: plan and roof plan','PRJ-26-031',4,1,'Approved','E06','E02',-9,'Dock canopy outline added on the east side'),
+ DW('031-S-301','Main frame details, frames 1–6','PRJ-26-031',5,0,'Draft','E06','E02',-1,'First issue for checking'),
+ DW('034-S-101','Foundation layout and anchor bolt plan','PRJ-26-034',2,0,'Draft','E07','E02',-1,'First issue for checking'),
+ DW('036-S-301','Main frame fabrication drawings','PRJ-26-036',5,2,'Issued','E08','E02',-14,'Splice location moved to 6.2 m from the column face',{1:'Haunch length is short at frame 4. Recheck with the revised rafter section.'},[-11,'Vardhan Auto Components, projects','TR-036-05']),
+ DW('036-S-401','Bracing layout: roof and side walls','PRJ-26-036',6,1,'Rework','E07','E02',-3,'Bracing changed to ISA sections in bays 1 and 13',{0:'Show the brace member sizes on section B-B.',1:'Flange brace spacing must match the 1.4 m purlin pitch. Show the brace angle size on section B-B.'}),
+ DW('036-S-402','Side girt and sag rod layout','PRJ-26-036',6,0,'Draft','E07','E02',-1,'First issue for checking'),
+ DW('036-S-501','Purlin layout and cleat details','PRJ-26-036',7,0,'In review','E08','E02',-2,'First issue for checking'),
+ DW('029-S-301','Main frame details','PRJ-26-029',5,3,'Issued','E08','E02',-30,'Final issue after client comments on canopy',{1:'Base plate thickness to be 25 mm for frames 1 and 9.'},[-28,'Nirmal Pharmapack, engineering','TR-029-06']),
+ DW('029-S-601','Roof and wall sheeting layout','PRJ-26-029',8,1,'Approved','E08','E02',-6,'Skylight positions revised as per client'),
+ DW('029-L-001','Stability letter: Sinnar packaging warehouse','PRJ-26-029',9,0,'In review','E02','U0',-1,'Draft letter for principal signature'),
+ DW('035-S-121','Plinth beam schedule','PRJ-26-035',3,1,'Approved','E06','E02',-5,'Beam widths aligned to 230 mm walls'),
+ DW('035-S-201','GA: processing hall plan','PRJ-26-035',4,0,'In review','E06','E02',-3,'First issue for checking'),
+ DW('040-S-101','Foundation layout with cold-room recess','PRJ-26-040',2,1,'Approved','E09','E02',-9,'Recess for the insulated slab added'),
+ DW('022-S-301','Main frame details','PRJ-26-022',5,1,'Issued','E06','E02',-30,'Final issue',null,[-27,'Shree Ganesh Engineering Works','TR-022-04']),
+];
+function buildHist(d){
+ const h=[];
+ for(let r=0;r<=d.rev;r++){
+  const date=addDays(d.date,-(d.rev-r)*5),cur=r===d.rev;
+  let res=null,cm=null,rd=addDays(date,1);
+  if(!cur)res=d.rework[r]?'Rework':'Approved';
+  else if(d.status==='Rework')res='Rework';
+  else if(d.status==='Approved'||d.status==='Issued')res='Approved';
+  if(res==='Rework')cm=d.rework[r]||'Please revise as marked up.';
+  if(cur&&res)rd=diff(addDays(date,1),TODAY)>0?TODAY:addDays(date,1);
+  h.push({rev:r,date,by:d.by,note:r===0?'First issue for checking':(cur?d.note:'Revised as per checker comments'),file:`${d.no}_R${r}.pdf`,result:res,rby:res?d.chk:null,rdate:res?rd:null,comment:cm});
+ }
+ return h;
+}
+
+/* ---------- leave, attendance, office ---------- */
+const LEAVES=[
+ {id:'LV-117',emp:'E09',type:'Sick leave',from:D(-8),to:D(-8),reason:'Fever',status:'Approved',by:'E10'},
+ {id:'LV-118',emp:'E04',type:'Casual leave',from:D(0),to:D(0),reason:'Family function in Satara',status:'Approved',by:'U0'},
+ {id:'LV-119',emp:'E06',type:'Earned leave',from:D(10),to:D(12),reason:'Travel to native place, Kolhapur',status:'Pending'},
+ {id:'LV-120',emp:'E05',type:'Casual leave',from:D(20),to:D(20),reason:'Personal work at the RTO',status:'Pending'},
+];
+const EXP=[
+ {id:'EX-311',date:D(-2),cat:'Printing and plotting',desc:'A1 plots of 036 bracing and purlin sets, 14 sheets',amt:2380,by:'E10',mode:'Petty cash'},
+ {id:'EX-310',date:D(-4),cat:'Travel: site visit',desc:'Chakan site visit, cab both ways (Anand Deshpande)',amt:1650,by:'E01',mode:'Reimbursement'},
+ {id:'EX-309',date:D(-9),cat:'Office supplies',desc:'Plotter paper rolls 914 mm × 2 and toner',amt:4200,by:'E10',mode:'Bank transfer'},
+ {id:'EX-308',date:D(-15),cat:'Courier',desc:'Stability letter originals to MIDC office, Sinnar',amt:420,by:'E10',mode:'Petty cash'},
+ {id:'EX-307',date:D(-27),cat:'Software and licences',desc:'Microsoft 365 Business Standard, 11 users, monthly',amt:8030,by:'E10',mode:'Card'},
+ {id:'EX-306',date:D(-33),cat:'Travel: site visit',desc:'Talegaon site inspection, fuel (Sneha Kale)',amt:960,by:'E04',mode:'Reimbursement'},
+];
+const ASSETS=[
+ {id:'AS-01',name:'STAAD.Pro CONNECT Edition',type:'Software licence',qty:'2 seats',to:'Rohit Patil, Sneha Kale',renew:D(21)},
+ {id:'AS-02',name:'AutoCAD 2026',type:'Software licence',qty:'6 seats',to:'Drafting team',renew:D(140)},
+ {id:'AS-03',name:'Tekla Structures',type:'Software licence',qty:'1 seat',to:'Vikas Jadhav',renew:D(75)},
+ {id:'AS-04',name:'HP DesignJet T650 plotter',type:'Equipment AMC',qty:'1',to:'Office',renew:D(12)},
+ {id:'AS-05',name:'Dell Precision 3680 workstation',type:'Hardware warranty',qty:'4',to:'Engineering team',renew:D(300)},
+ {id:'AS-06',name:'Microsoft 365 Business Standard',type:'Subscription',qty:'11 users',to:'All staff',renew:D(48)},
+];
+const HOL=[['01-26','Republic Day'],['02-19','Chhatrapati Shivaji Maharaj Jayanti'],['05-01','Maharashtra Day'],['08-15','Independence Day'],['10-02','Gandhi Jayanti'],['12-25','Christmas']];
+
+/* ---------- state ---------- */
+const S={role:'owner',ui:{},emps:EMP,projects:[],stages:{},tasks:TASKS,dwg:[],reports:[],blockers:[],leaves:LEAVES,exp:EXP,assets:ASSETS,log:[],att:{}};
+try{const r=localStorage.getItem('structura-role');if(r&&ROLES[r])S.role=r}catch(e){}
+PROJ.forEach(p=>{
+ S.projects.push({id:p.id,title:p.title,client:p.client,site:p.site,pm:p.pm,start:D(p.start),due:D(p.due),pri:p.pri,status:p.done===9?'Completed':p.hold?'On hold':'Active',holdReason:p.holdReason||'',closed:p.done===9?D(-12):null,team:p.team});
+ S.stages[p.id]=buildStages(p);
+});
+S.dwg=DRAW.map(d=>({...d,hist:buildHist(d)}));
+
+const onLeave=(e,day)=>S.leaves.some(l=>l.emp===e&&l.status==='Approved'&&day>=l.from&&day<=l.to);
+
+/* generated daily report history: last 14 working days */
+const WORDS={
+ 1:['Checked column grid against the architect plan','Marked up level differences for the architect','Reviewed clear height and crane clearances'],
+ 2:['Designed footings for the remaining grid lines','Worked on pedestal and anchor bolt details','Updated the foundation layout with revised reactions'],
+ 3:['Designed plinth beams for the wall load','Prepared the plinth beam schedule','Checked beam reinforcement detailing'],
+ 4:['Drafted the plan and elevations','Updated sections and grid dimensions','Incorporated checker comments on the GA'],
+ 5:['Ran frame analysis for all load combinations','Detailed rafter splice and haunch connections','Drafted column and rafter fabrication sheets'],
+ 6:['Detailed bracing connections','Drafted the girt and sag rod layout','Checked bracing member sizes'],
+ 7:['Drafted the purlin layout and laps','Prepared purlin cleat details'],
+ 8:['Prepared the sheeting layout and flashing details','Worked on the fastener schedule'],
+ 9:['Drafted the stability letter','Compiled the design basis and calculation summary'],
+};
+const INTERNAL={'INT-CHK':'Drawing checks (internal)','INT-COORD':'Client coordination and site visits','INT-TRAIN':'Training and office standards'};
+const tname=id=>S.tasks.find(t=>t.id===id)?.title||INTERNAL[id]||id;
+(function genReports(){
+ const days=[];let d=prevWork(TODAY);while(days.length<14){days.unshift(d);d=prevWork(d)}
+ const y=prevWork(TODAY);
+ const special={[`${y}|E09`]:'missing',[`${y}|E05`]:'late',[`${days[10]}|E07`]:'late',[`${days[7]}|E08`]:'missing',[`${days[4]}|E03`]:'late'};
+ let rid=1;
+ days.forEach(day=>{
+  TECH.forEach(e=>{
+   if(onLeave(e.id,day))return;
+   const sp=special[`${day}|${e.id}`];
+   if(sp==='missing')return;
+   let ts=S.tasks.filter(t=>(t.owner===e.id||t.contrib.includes(e.id))&&t.status!=='Not started'&&day>=t.start&&day<=addDays(t.due,1)&&!(t.status==='On hold'&&day>D(-4)));
+   ts=ts.sort((a,b)=>(b.owner===e.id)-(a.owner===e.id)).slice(0,3);
+   const entries=[];let left=7.5+Math.round(rnd()*2)/2;
+   if(e.id==='E01')entries.push({task:'INT-COORD',hours:3,work:'Client calls and coordination on open drawings',prog:null}),left-=3;
+   if(e.id==='E02')entries.push({task:'INT-CHK',hours:2.5,work:'Checked drawings in the review queue',prog:null}),left-=2.5;
+   ts.forEach((t,i)=>{const h=i===ts.length-1?left:Math.max(1,Math.round(left*(t.owner===e.id?.6:.35)*2)/2);left-=h;const w=WORDS[t.s];entries.push({task:t.id,hours:h,work:w[Math.floor(rnd()*w.length)],prog:null})});
+   if(!entries.length)entries.push({task:'INT-TRAIN',hours:left,work:'Updated office detailing standards and reviewed IS 800 checklists',prog:null});
+   else if(left>0.4)entries[entries.length-1].hours+=left;
+   entries.forEach(x=>x.hours=Math.max(.5,Math.round(x.hours*2)/2));
+   const time=sp==='late'?(24+9)*60+10+Math.floor(rnd()*40):17*60+25+Math.floor(rnd()*60);
+   S.reports.push({id:'DR-'+String(rid++).padStart(4,'0'),emp:e.id,date:day,time,late:sp==='late',entries,plan:'Continue with the open items on '+(ts[0]?ts[0].id:'office standards')+'.',blocker:'',amend:[]});
+  });
+ });
+ /* realistic blockers */
+ const addB=(emp,task,text,on,day,status)=>{S.blockers.push({id:'BL-'+(S.blockers.length+21),emp,task,text,on,date:day,status:status||'Open',note:''});const r=S.reports.find(r=>r.emp===emp&&r.date===day);if(r)r.blocker=text};
+ addB('E03','TSK-131','Contour survey for the Bhiwandi site not received from Meridian. Grid levels cannot be fixed.','Client',y);
+ addB('E07','TSK-113','Column reactions for grids 9–14 are not final, so the anchor bolt plan is incomplete.','Team member',y);
+ addB('E04','TSK-121','Need checker confirmation on the flange brace size before finalising 036-S-401.','Checker',prevWork(y));
+ addB('E05','TSK-151','Revised architect layout for the Godavari mezzanine still awaited.','Architect',days[6]);
+ addB('E08','TSK-142','Skylight positions not confirmed by Nirmal Pharmapack.','Client',days[2],'Resolved');
+ S.blockers[S.blockers.length-1].note='Client confirmed skylights at every fourth bay by email.';
+ /* reports already in for today (shown once the clock passes their time) */
+ [['E06',17*60+48],['E03',18*60+2],['E01',18*60+14],['E08',18*60+21]].forEach(([emp,time])=>{
+  const ts=S.tasks.filter(t=>t.owner===emp&&['In progress','In review'].includes(t.status)).slice(0,2);
+  if(!ts.length)return;
+  const entries=ts.map((t,i)=>({task:t.id,hours:i?3:5,work:WORDS[t.s][0],prog:t.prog}));
+  S.reports.push({id:'DR-'+String(rid++).padStart(4,'0'),emp,date:TODAY,time,late:false,entries,plan:'Continue with '+ts[0].id+'.',blocker:'',amend:[],future:true});
+ });
+})();
+const visibleReports=()=>S.reports.filter(r=>!(r.future&&r.time>nowMin()));
+function repOf(emp,day){return visibleReports().find(r=>r.emp===emp&&r.date===day)}
+function compliance(day){
+ const exp=TECH.filter(e=>!onLeave(e.id,day));
+ const rs=exp.map(e=>repOf(e.id,day));
+ const pend=day===TODAY&&nowMin()<DUE_MIN;
+ return{exp:exp.length,sub:rs.filter(Boolean).length,late:rs.filter(r=>r&&r.late).length,missing:exp.filter((e,i)=>!rs[i]).map(e=>e.id),leave:TECH.length-exp.length,pending:pend};
+}
+
+/* attendance today */
+EMP.forEach(e=>{S.att[e.id]=onLeave(e.id,TODAY)?{st:'On leave',in:''}:{st:'Present',in:`09:${pad(5+Math.floor(rnd()*35))}`}});
+S.att.E01={st:'Site visit',in:'08:40',note:'Chakan site, PRJ-26-031'};
+
+/* activity log seed */
+const LOG=(day,time,user,p,text)=>S.log.push({date:D(day),time,user,p,text});
+LOG(0,10*60+20,'E01','PRJ-26-034','Commented on TSK-112: prioritise grids 9–14 for Monday');
+LOG(-1,17*60+5,'E02','PRJ-26-036','Requested rework on 036-S-401 R1');
+LOG(-1,15*60+30,'E02','PRJ-26-029','Submitted 029-L-001 R0 to Rajesh Kulkarni for review');
+LOG(-2,12*60+10,'E08','PRJ-26-036','Submitted 036-S-501 R0 for review');
+LOG(-3,16*60+45,'E06','PRJ-26-035','Submitted 035-S-201 R0 for review');
+LOG(-3,11*60,'E01','PRJ-26-038','Created project and assigned TSK-131 to Rohit Patil');
+LOG(-4,18*60,'U0','PRJ-26-040','Put project on hold: waiting for the revised architect layout');
+LOG(-6,14*60+15,'E02','PRJ-26-029','Approved 029-S-601 R1');
+LOG(-9,12*60,'E02','PRJ-26-031','Approved 031-S-201 R1');
+LOG(-12,17*60+30,'U0','PRJ-26-022','Closed project after stability letter issue');
+LOG(-13,11*60+40,'E01','PRJ-26-031','Issued 031-S-121 R1 to Sahyadri Cold Chain (TR-031-04)');
+
+/* ---------- derived values ---------- */
+const me=()=>ROLES[S.role].user;
+const can=x=>ROLES[S.role].can.includes(x);
+const P=id=>S.projects.find(p=>p.id===id);
+const T=id=>S.tasks.find(t=>t.id===id);
+const DWG=no=>S.dwg.find(d=>d.no===no);
+const stg=(pid,n)=>S.stages[pid].find(s=>s.n===n);
+const isOpen=t=>t.status!=='Completed';
+const isOverdue=t=>isOpen(t)&&t.status!=='On hold'&&diff(t.due,TODAY)<0;
+const short=id=>id.replace('PRJ-','');
+function prog(p){
+ const st=S.stages[p.id].filter(s=>s.status!=='na');let v=0;
+ st.forEach(s=>{if(s.status==='done')v+=1;else if(s.status==='review')v+=.9;else if(s.status==='active'||s.status==='hold'){const ts=S.tasks.filter(t=>t.p===p.id&&t.s===s.n);v+=ts.length?ts.reduce((a,t)=>a+t.prog,0)/ts.length/100*.85:.15}});
+ return Math.round(v/st.length*100);
+}
+function curStages(p){return S.stages[p.id].filter(s=>['active','review','hold'].includes(s.status))}
+function stageLabel(p){
+ if(p.status==='Completed')return{t:'All stages complete',sub:`Closed ${fmtY(p.closed)}`};
+ const c=curStages(p);
+ if(c.length)return{t:c.map(s=>sname(s.n)).join(' + '),sub:`Stage ${c.map(s=>s.n).join(' & ')} of 9`};
+ const nx=S.stages[p.id].find(s=>s.status==='todo');
+ return nx?{t:'Next: '+sname(nx.n),sub:`Stage ${nx.n} of 9 not started`}:{t:'Ready to close',sub:'All stages complete'};
+}
+const stageLate=s=>['active','review'].includes(s.status)&&diff(s.pe,TODAY)<0;
+function health(p){
+ if(p.status==='Completed')return'done';
+ if(p.status==='On hold')return'hold';
+ if(diff(p.due,TODAY)<0||S.stages[p.id].some(stageLate))return'late';
+ if(S.tasks.some(t=>t.p===p.id&&isOverdue(t))||(diff(p.due,TODAY)<=7&&prog(p)<85))return'risk';
+ return'ok';
+}
+function forecast(p){
+ const late=S.stages[p.id].filter(stageLate).map(s=>-diff(s.pe,TODAY));
+ return addDays(p.due,late.length?Math.max(...late):0);
+}
+function remaining(t){return Math.max(0,t.est*(1-t.prog/100))}
+function load(e){
+ let h=0;S.tasks.filter(t=>t.owner===e&&isOpen(t)&&t.status!=='On hold').forEach(t=>{const n=diff(t.due,TODAY);h+=n<=6?remaining(t):remaining(t)*7/Math.max(7,n+1)});
+ return{h:Math.round(h),pct:Math.round(h/CAP*100)};
+}
+function predsDone(pid,n){
+ const miss=[];const chk=k=>{const s=stg(pid,k);if(s.status==='na')PRED[k].forEach(chk);else if(s.status!=='done')miss.push(k)};
+ PRED[n].forEach(chk);return[...new Set(miss)];
+}
+function log(text,p){S.log.unshift({date:TODAY,time:nowMin(),user:me(),p,text})}
+
+/* ---------- small renderers ---------- */
+const icon=(n,s=18)=>`<svg class="ic" width="${s}" height="${s}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const bd=(k,t,i)=>`<span class="bd bd-${k}">${i?icon(i,14):''}${esc(t)}</span>`;
+const TST={'Not started':['ne','circle'],'In progress':['in','half'],'In review':['wa','eye'],'Completed':['ok','check'],'On hold':['ne','pause']};
+const tBadge=t=>bd(TST[t.status][0],t.status,TST[t.status][1]);
+const SST={done:['ok','check','Completed'],active:['in','half','In progress'],review:['wa','eye','In review'],todo:['ne','circle','Not started'],hold:['ne','pause','On hold'],na:['na','minus','Not in scope']};
+const sBadge=s=>{const[k,i,t]=SST[s.status];return bd(k,t,i)};
+const HST={ok:['ok','On track','check'],risk:['wa','At risk','alert'],late:['ba','Delayed','alert'],hold:['ne','On hold','pause'],done:['ne','Completed','check']};
+const hBadge=p=>{const[k,t,i]=HST[health(p)];return bd(k,t,i)};
+const DST={Draft:['ne','circle'],'In review':['wa','eye'],Rework:['ba','alert'],Approved:['ok','check'],Issued:['in','send']};
+const dBadge=d=>bd(DST[d.status][0],d.status,DST[d.status][1]);
+const pbar=(v,k)=>`<span class="pb ${k||''}"><i><b style="width:${Math.max(0,Math.min(100,v))}%"></b></i><span class="num">${v}%</span></span>`;
+const av=id=>`<span class="av" aria-hidden="true">${esc(ini(id))}</span>`;
+const person=(id,sub)=>`<span class="person">${av(id)}<span>${esc(nm(id))}${sub?`<span class="sub">${esc(sub)}</span>`:''}</span></span>`;
+function dueCell(t){
+ const n=diff(t.due,TODAY);
+ if(!isOpen(t))return`<span class="num">${fmt(t.due)}</span><span class="sub">Done</span>`;
+ if(isOverdue(t))return`<span class="num late">${fmt(t.due)}</span><span class="sub late">${plural(-n,'day')} late</span>`;
+ return`<span class="num${n<=2?' soon':''}">${fmt(t.due)}</span><span class="sub">${esc(rel(t.due))}</span>`;
+}
+const ph=(title,sub,acts,back)=>`<div class="ph"><div>${back||''}<h1 id="pg-title" tabindex="-1">${esc(title)}</h1>${sub?`<p>${sub}</p>`:''}</div>${acts?`<div class="acts">${acts}</div>`:''}</div>`;
+const empty=(t,s,btn)=>`<div class="empty"><b>${esc(t)}</b>${esc(s)}${btn?`<div>${btn}</div>`:''}</div>`;
+const opt=(v,l,sel)=>`<option value="${esc(v)}"${String(sel)===String(v)?' selected':''}>${esc(l)}</option>`;
+const fld=(name,label,input,{req,hint,cls}={})=>`<div class="fld ${cls||''}" data-for="${name}"><label for="f-${name}">${esc(label)}${req?'<span class="req" aria-hidden="true">*</span>':''}</label>${input}${hint?`<p class="hint" id="h-${name}">${hint}</p>`:''}</div>`;
+const inp=(name,attrs='')=>`<input class="inp" id="f-${name}" name="${name}" ${attrs}>`;
+const sel=(name,opts,attrs='')=>`<select class="inp" id="f-${name}" name="${name}" ${attrs}>${opts}</select>`;
+const ta=(name,val='',attrs='')=>`<textarea class="inp" id="f-${name}" name="${name}" ${attrs}>${esc(val)}</textarea>`;
+const empOpts=(selv,filter)=>EMP.filter(filter||(e=>e.tech)).map(e=>opt(e.id,`${e.name} · ${e.des.replace(' (Checker)','')}`,selv)).join('');
+const projOpts=(selv,all)=>S.projects.filter(p=>all||p.status!=='Completed').map(p=>opt(p.id,`${p.id} · ${p.client}`,selv)).join('');
+function table(cols,rows,cls='stack'){
+ return`<div class="tw"><table class="t ${cls}"><thead><tr>${cols.map(c=>`<th${c.r?' class="r"':''} scope="col">${esc(c.h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+}
+const td=(label,html,cls)=>`<td data-l="${esc(label)}"${cls?` class="${cls}"`:''}><span class="tv">${html}</span></td>`;
+
+/* ---------- shell ---------- */
+const NAV=[
+ ['Work',[['dash','dashboard','Dashboard','dash'],['projects','projects','Projects','projects'],['workflow','workflow','Workflow','workflow'],['tasks','tasks','Task allocation','tasks'],['reports','reports','Daily reports','reports']]],
+ ['Engineering',[['drawings','drawings','Drawings','drawings'],['approvals','approvals','Approvals','approvals']]],
+ ['Office',[['employees','employees','Employees','employees'],['mis','mis','MIS reports','mis'],['admin','admin','Office admin','admin']]],
+];
+function reviewQueue(){return S.dwg.filter(d=>d.status==='In review'&&(S.role==='owner'||d.chk===me()))}
+function renderNav(cur){
+ const allow=ROLES[S.role].nav;
+ const counts={approvals:can('review')?reviewQueue().length:0,tasks:S.tasks.filter(isOverdue).filter(t=>can('assign')||t.owner===me()).length};
+ $('#nav').innerHTML=NAV.map(([g,items])=>{
+  const vis=items.filter(i=>allow.includes(i[0]));
+  if(!vis.length)return'';
+  return`<div class="grp">${g}</div>`+vis.map(([key,hash,label,ic])=>`<a href="#${hash}"${cur===key?' aria-current="page"':''}>${icon(ic)}<span>${label}</span>${counts[key]?`<span class="cnt" aria-label="${counts[key]} ${key==='tasks'?'overdue':'waiting'}">${counts[key]}</span>`:''}</a>`).join('');
+ }).join('');
+ $('#role').innerHTML=Object.entries(ROLES).map(([k,r])=>opt(k,`${nm(r.user)} · ${r.label}`,S.role)).join('');
+ $('#topav').textContent=ini(me());
+}
+const ROUTES={};const KEY={dashboard:'dash',projects:'projects',project:'projects',workflow:'workflow',tasks:'tasks',reports:'reports',drawings:'drawings',approvals:'approvals',employees:'employees',mis:'mis',admin:'admin'};
+const TITLES={dash:'Dashboard',projects:'Projects',workflow:'Workflow',tasks:'Task allocation',reports:'Daily reports',drawings:'Drawings',approvals:'Approvals',employees:'Employees',mis:'MIS reports',admin:'Office admin'};
+function route(){
+ const h=decodeURIComponent(location.hash.slice(1))||'dashboard';
+ let name=h,arg=null;
+ if(h.startsWith('project-')){name='project';arg=h.slice(8).toUpperCase()}
+ if(!ROUTES[name])name='dashboard';
+ if(!ROLES[S.role].nav.includes(KEY[name]))name='dashboard';
+ return{name,arg};
+}
+let firstRender=true;
+function render(keepScroll){
+ const r=route();S.route=r;
+ closeAll(true);
+ S.body=null;
+ $('#main').innerHTML=ROUTES[r.name](r.arg);
+ renderNav(KEY[r.name]);
+ $('#topttl').textContent=TITLES[KEY[r.name]];
+ document.title=(r.name==='dashboard'?'':TITLES[KEY[r.name]]+' · ')+'STRUCTURA';
+ $('#app').classList.remove('nav-open');$('#scrim').hidden=true;
+ if(!keepScroll)window.scrollTo(0,0);
+ if(!firstRender&&!keepScroll)$('#pg-title')?.focus({preventScroll:true});
+ firstRender=false;
+}
+function refresh(){if(S.body&&$('#pg-body'))$('#pg-body').innerHTML=S.body();else render(true);renderNav(KEY[S.route.name])}
+const goto=h=>{if(location.hash==='#'+h)render();else location.hash=h};
+
+/* ---------- overlays ---------- */
+let lastFocus=null,drawerFn=null;
+function openDrawer(fn){lastFocus=lastFocus||document.activeElement;drawerFn=fn;const d=$('#drawer');d.innerHTML=fn();d.hidden=false;$('#ov').hidden=false;document.body.style.overflow='hidden';setTimeout(()=>($('[data-autofocus]',d)||$('.dw-h .btn',d))?.focus(),30)}
+function redrawDrawer(){if(drawerFn&&!$('#drawer').hidden){const sc=$('#drawer .dw-b')?.scrollTop;$('#drawer').innerHTML=drawerFn();const b=$('#drawer .dw-b');if(b&&sc)b.scrollTop=sc}}
+function openModal(html,narrow){if($('#drawer').hidden)lastFocus=document.activeElement;const m=$('#modal');m.className='modal'+(narrow?' n':'');m.innerHTML=html;m.hidden=false;$('#ov').hidden=false;$('#ov').style.zIndex=55;document.body.style.overflow='hidden';setTimeout(()=>{const f=$('input:not([type=hidden]):not([disabled]),select,textarea',m);(f||$('.btn',m))?.focus()},30)}
+function closeModal(){const m=$('#modal');if(m.hidden)return;m.hidden=true;m.innerHTML='';$('#ov').style.zIndex='';if($('#drawer').hidden){$('#ov').hidden=true;document.body.style.overflow='';lastFocus?.focus?.();lastFocus=null}else $('#drawer .dw-h .btn')?.focus()}
+function closeDrawer(){const d=$('#drawer');if(d.hidden)return;d.hidden=true;d.innerHTML='';drawerFn=null;if($('#modal').hidden){$('#ov').hidden=true;document.body.style.overflow=''}const lf=lastFocus;lastFocus=null;if(lf&&document.contains(lf))lf.focus()}
+function closeAll(silent){const m=$('#modal');m.hidden=true;m.innerHTML='';const d=$('#drawer');d.hidden=true;d.innerHTML='';drawerFn=null;$('#ov').hidden=true;$('#ov').style.zIndex='';document.body.style.overflow='';if(!silent)lastFocus?.focus?.();lastFocus=null}
+const dwHead=(title,sub,top)=>`<div class="dw-h"><div>${top||''}<h2 id="dw-t">${esc(title)}</h2>${sub?`<p>${sub}</p>`:''}</div><button class="btn ghost icon" data-act="close-drawer" aria-label="Close panel">${icon('x',20)}</button></div>`;
+const mdHead=(title,sub)=>`<div class="dw-h"><div><h2 id="md-t">${esc(title)}</h2>${sub?`<p>${esc(sub)}</p>`:''}</div><button class="btn ghost icon" type="button" data-act="close-modal" aria-label="Close dialog">${icon('x',20)}</button></div>`;
+function toast(msg,kind){const el=document.createElement('div');el.className='toast'+(kind==='bad'?' bad':'');el.setAttribute('role','status');el.innerHTML=icon(kind==='bad'?'alert':'check')+`<span>${esc(msg)}</span>`;$('#toasts').append(el);setTimeout(()=>el.remove(),4200)}
+function busy(btn,fn,label,ms){
+ if(!btn){fn();return}
+ const html=btn.innerHTML;btn.disabled=true;btn.innerHTML=`<span class="spin" aria-hidden="true"></span>${esc(label||'Saving…')}`;
+ setTimeout(()=>{if(document.contains(btn)){btn.disabled=false;btn.innerHTML=html}fn()},ms||550);
+}
+
+/* ---------- validation ---------- */
+function clearErr(f){$$('.err',f).forEach(e=>e.remove());$$('[aria-invalid]',f).forEach(e=>{e.removeAttribute('aria-invalid');e.removeAttribute('aria-describedby')});$$('.ferr',f).forEach(e=>e.remove())}
+function markErr(f,name,msg){
+ const el=f.querySelector(`[name="${name}"]`);const box=f.querySelector(`[data-for="${name}"]`)||el?.closest('.fld');
+ if(el){el.setAttribute('aria-invalid','true');el.setAttribute('aria-describedby','e-'+name)}
+ box?.insertAdjacentHTML('beforeend',`<p class="err" id="e-${name}">${icon('alert',14)}<span>${esc(msg)}</span></p>`);
+}
+function validate(f,rules){
+ clearErr(f);let firstBad=null;
+ for(const[name,fn]of Object.entries(rules)){
+  const el=f.querySelector(`[name="${name}"]`);const v=el?(el.type==='checkbox'?el.checked:el.value.trim()):'';
+  const m=fn(v,f);if(m){markErr(f,name,m);firstBad=firstBad||(el||f.querySelector(`[data-for="${name}"] input`))}
+ }
+ if(firstBad){firstBad.focus();return false}
+ return true;
+}
+function formErr(f,html){clearErr(f);f.querySelector('.dw-b,.form')?.insertAdjacentHTML('afterbegin',`<div class="alert ba ferr" role="alert">${icon('alert')}<div>${html}</div></div>`);f.querySelector('.ferr')?.scrollIntoView({block:'nearest'})}
+const val=(f,n)=>f.querySelector(`[name="${n}"]`)?.value.trim()??'';
+
+/* ---------- shared blocks ---------- */
+const stat=(label,value,sub,cls)=>`<div class="kpi ${cls||''}" style="cursor:default"><span>${esc(label)}</span><b>${value}</b><small>${sub}</small></div>`;
+const kpi=(label,value,sub,act,cls)=>`<button class="kpi ${cls||''}" ${act}><span>${esc(label)}</span><b>${value}</b><small>${sub}</small></button>`;
+function taskTable(list,o={}){
+ if(!list.length)return empty(o.emptyT||'No tasks here',o.emptyS||'',o.emptyBtn);
+ const cols=[{h:'Task'},...(o.noProject?[]:[{h:'Project · stage'}]),...(o.noOwner?[]:[{h:'Owner'}]),{h:'Priority'},{h:'Due'},{h:'Progress'},{h:'Status'}];
+ return table(cols,list.map(t=>`<tr data-act="open-task" data-id="${t.id}">${td('Task',`<button class="lnk" data-act="open-task" data-id="${t.id}">${esc(t.title)}</button><span class="sub"><span class="code">${t.id}</span>${t.contrib.length?` · ${t.contrib.length} contributor${t.contrib.length>1?'s':''}`:''}</span>`,'wrapc')}${o.noProject?'':td('Project · stage',`<span class="code">${short(t.p)}</span><span class="sub">${t.s}. ${esc(STG[t.s-1].short)}</span>`)}${o.noOwner?'':td('Owner',person(t.owner))}${td('Priority',`<span class="pri-${t.pri}">${t.pri}</span>`)}${td('Due',dueCell(t))}${td('Progress',pbar(t.prog,t.prog===100?'ok':isOverdue(t)?'ba':''))}${td('Status',tBadge(t))}</tr>`));
+}
+function dwgTable(list,o={}){
+ if(!list.length)return empty(o.emptyT||'No drawings here',o.emptyS||'',o.emptyBtn);
+ return table([{h:'Drawing'},...(o.noProject?[]:[{h:'Project'}]),{h:'Rev'},{h:'Status'},{h:'Prepared by'},{h:'Checker'},{h:'Updated'}],list.map(d=>`<tr data-act="open-dwg" data-id="${d.no}">${td('Drawing',`<button class="lnk" data-act="open-dwg" data-id="${d.no}">${esc(d.title)}</button><span class="sub code">${d.no}</span>`,'wrapc')}${o.noProject?'':td('Project',`<span class="code">${short(d.p)}</span><span class="sub">${esc(P(d.p).client)}</span>`)}${td('Rev',`<span class="num">R${d.rev}</span>`)}${td('Status',dBadge(d))}${td('Prepared by',esc(nm(d.by)))}${td('Checker',esc(nm(d.chk)))}${td('Updated',`<span class="num">${fmt(d.date)}</span>`)}</tr>`));
+}
+function attention(scope){
+ const it=[];
+ S.tasks.filter(isOverdue).filter(t=>!scope||t.owner===scope).forEach(t=>{const n=-diff(t.due,TODAY);it.push({sev:3,ic:'alert',html:`<b>${esc(t.title)}</b> is ${plural(n,'day')} late`,meta:`${t.id} · ${P(t.p).client} · ${nm(t.owner)}${onLeave(t.owner,TODAY)?' (on leave today)':''}`,act:`data-act="open-task" data-id="${t.id}"`,btn:'Open'})});
+ if(!scope)S.projects.forEach(p=>S.stages[p.id].filter(stageLate).forEach(s=>it.push({sev:3,ic:'clock',html:`<b>${esc(sname(s.n))}</b> for ${esc(p.client)} passed its planned finish`,meta:`${p.id} · planned ${fmt(s.pe)} · ${nm(s.owner)}`,act:`data-act="open-stage" data-p="${p.id}" data-n="${s.n}"`,btn:'Open'})));
+ S.blockers.filter(b=>b.status==='Open'&&(!scope||b.emp===scope)).forEach(b=>it.push({sev:2,ic:'block',html:esc(b.text),meta:`Blocker raised by ${nm(b.emp)} ${rel(b.date)} · ${b.task} · waiting on ${b.on.toLowerCase()}`,act:can('team')?'data-act="go" data-h="reports" data-set="rtab=blockers"':`data-act="open-task" data-id="${b.task}"`,btn:can('team')?'Review':'Open task'}));
+ if(!scope){const y=prevWork(TODAY),c=compliance(y);if(c.missing.length)it.push({sev:2,ic:'reports',html:`<b>${esc(c.missing.map(nm).join(', '))}</b> did not submit a daily report for ${fmtW(y)}`,meta:'Daily reports',act:`data-act="remind" data-ids="${c.missing.join(',')}"`,btn:'Send reminder'})}
+ S.dwg.filter(d=>d.status==='Rework'&&(!scope||d.by===scope)).forEach(d=>{const h=d.hist[d.hist.length-1];it.push({sev:2,ic:'drawings',html:`<b>${d.no} R${d.rev}</b> was returned for rework`,meta:`${nm(h.rby)}: ${h.comment}`,act:`data-act="open-dwg" data-id="${d.no}"`,btn:'Open'})});
+ if(scope&&can('review'))reviewQueue().forEach(d=>it.push({sev:2,ic:'eye',html:`<b>${d.no} R${d.rev}</b> is waiting for your check`,meta:`${d.title} · from ${nm(d.by)} ${rel(d.date)}`,act:`data-act="go" data-h="approvals" data-set="appr=${d.no}"`,btn:'Review'}));
+ if(!scope)S.projects.filter(p=>p.status==='On hold').forEach(p=>it.push({sev:1,ic:'pause',html:`<b>${esc(p.client)}</b> is on hold`,meta:p.holdReason,act:`data-act="open-project" data-id="${p.id}"`,btn:'Open'}));
+ return it.sort((a,b)=>b.sev-a.sev);
+}
+const attList=(items,msg)=>items.length?`<ul class="ls">${items.map(i=>`<li><span class="sev${i.sev}">${icon(i.ic)}</span><div class="grow"><p>${i.html}</p><p class="meta">${esc(i.meta)}</p></div><button class="btn s" ${i.act}>${esc(i.btn)}</button></li>`).join('')}</ul>`:empty('All clear',msg);
+function weekList(scope){
+ const ev=[];
+ S.tasks.filter(t=>isOpen(t)&&t.status!=='On hold'&&(!scope||t.owner===scope)).forEach(t=>{const n=diff(t.due,TODAY);if(n>=0&&n<7)ev.push({d:t.due,html:`<button class="lnk" data-act="open-task" data-id="${t.id}">${esc(t.title)}</button>`,m:`${t.id} · ${nm(t.owner)}`})});
+ if(!scope)S.projects.filter(p=>p.status==='Active').forEach(p=>{const n=diff(p.due,TODAY);if(n>=0&&n<7)ev.push({d:p.due,html:`<button class="lnk" data-act="open-project" data-id="${p.id}">Target completion: ${esc(p.client)}</button>`,m:p.id})});
+ S.leaves.filter(l=>l.status==='Approved'&&(!scope||l.emp===scope)).forEach(l=>{for(let d=l.from;d<=l.to;d=addDays(d,1)){const n=diff(d,TODAY);if(n>=0&&n<7)ev.push({d,html:`${esc(nm(l.emp))} on leave`,m:l.type})}});
+ const days=[...new Set(ev.map(e=>e.d))].sort();
+ if(!days.length)return empty('Nothing due this week','Deadlines in the next 7 days show here.');
+ return`<ul class="ls">${days.map(d=>`<li><div style="width:92px;flex:none"><b class="num">${fmtW(d).replace(',','')}</b><p class="meta">${esc(rel(d))}</p></div><div class="grow" style="display:grid;gap:8px">${ev.filter(e=>e.d===d).map(e=>`<div>${e.html}<p class="meta">${esc(e.m)}</p></div>`).join('')}</div></li>`).join('')}</ul>`;
+}
+
+/* ---------- dashboard ---------- */
+ROUTES.dashboard=()=>S.role==='admin'?dashAdmin():(S.role==='owner'||S.role==='pm')?dashMgr():dashMine();
+function dashMgr(){
+ const act=S.projects.filter(p=>p.status==='Active'),hold=S.projects.filter(p=>p.status==='On hold').length,done=S.projects.filter(p=>p.status==='Completed').length;
+ const open=S.tasks.filter(isOpen),od=open.filter(isOverdue),wk=open.filter(t=>{const n=diff(t.due,TODAY);return n>=0&&n<=6});
+ const y=prevWork(TODAY),c=compliance(y),rv=S.dwg.filter(d=>d.status==='In review'),oldest=rv.length?Math.max(...rv.map(d=>-diff(d.date,TODAY))):0;
+ const plist=S.projects.filter(p=>p.status!=='Completed').sort((a,b)=>a.due.localeCompare(b.due));
+ const ptab=table([{h:'Project'},{h:'Current stage'},{h:'Progress'},{h:'Target'},{h:'Status'}],plist.map(p=>{const s=stageLabel(p);return`<tr data-act="open-project" data-id="${p.id}">${td('Project',`<button class="lnk" data-act="open-project" data-id="${p.id}">${esc(p.client)}</button><span class="sub"><span class="code">${p.id}</span> · ${esc(p.title)}</span>`,'wrapc')}${td('Current stage',`${esc(s.t)}<span class="sub">${esc(s.sub)}</span>`)}${td('Progress',pbar(prog(p),health(p)==='late'?'ba':''))}${td('Target',`<span class="num">${fmt(p.due)}</span><span class="sub">${esc(rel(p.due))}</span>`)}${td('Status',hBadge(p))}</tr>`}));
+ const team=`<ul class="ls">${EMP.map(e=>{const a=S.att[e.id],l=e.tech?load(e.id):null;return`<li style="align-items:center"><span class="person grow">${av(e.id)}<span>${esc(e.name)}<span class="sub">${esc(a.st)}${a.note?' · '+esc(a.note):''}</span></span></span>${l?`<span style="width:132px" title="${l.h} h of open work this week">${pbar(l.pct,l.pct>100?'ba':l.pct>85?'wa':'')}</span>`:'<span class="sm mu">Office</span>'}</li>`}).join('')}</ul>`;
+ const att=attention();
+ return ph('Dashboard',`${fmtLong(TODAY)} · ${plural(act.length,'active project')}`,`${can('assign')?`<button class="btn" data-act="new-task">${icon('plus')}New task</button>`:''}${can('project')?`<button class="btn pri" data-act="new-project">${icon('plus')}New project</button>`:''}`)+
+ `<div class="pn kpis">${kpi('Active projects',act.length,`${hold} on hold · ${done} completed`,'data-act="go" data-h="projects"')}${kpi('Open tasks',open.length,`${wk.length} due in the next 7 days`,'data-act="go" data-h="tasks" data-set="tstat=open"')}${kpi('Overdue tasks',od.length,od.length?'Need follow-up today':'Nothing overdue','data-act="go" data-h="tasks" data-set="tstat=overdue"',od.length?'bad':'ok')}${kpi(`Reports for ${fmtW(y)}`,`${c.sub}<span class="mu" style="font-size:16px;font-weight:500"> of ${c.exp}</span>`,`${c.missing.length} missing · ${c.late} late`,`data-act="go" data-h="reports" data-set="rtab=team&rday=${y}"`,c.missing.length?'bad':'')}${kpi('Drawings in review',rv.length,rv.length?`Oldest waiting ${plural(oldest,'day')}`:'Queue is clear','data-act="go" data-h="approvals"')}</div>
+ <div class="grid2"><div>
+  <section class="pn"><div class="pn-h"><div><h2>Project progress</h2><p>Open projects by target date</p></div><a class="btn s" href="#projects">All projects</a></div>${ptab}</section>
+  <section class="pn"><div class="pn-h"><div><h2>This week</h2><p>Task deadlines, targets and leave for the next 7 days</p></div></div>${weekList()}</section>
+ </div><div>
+  <section class="pn"><div class="pn-h"><div><h2>Needs attention</h2><p>${plural(att.length,'item')}, most urgent first</p></div></div>${attList(att,'Nothing is late or blocked.')}</section>
+  <section class="pn"><div class="pn-h"><div><h2>Team today</h2><p>Bar shows open work due this week against ${CAP} h</p></div><a class="btn s" href="#employees">Employees</a></div>${team}</section>
+ </div></div>`;
+}
+function dashMine(){
+ const u=me(),mine=S.tasks.filter(t=>t.owner===u&&isOpen(t)).sort((a,b)=>a.due.localeCompare(b.due)),od=mine.filter(isOverdue),wk=mine.filter(t=>{const n=diff(t.due,TODAY);return n>=0&&n<=6});
+ const rep=repOf(u,TODAY),q=can('review')?reviewQueue():[],att=attention(u);
+ return ph('My work',`${fmtLong(TODAY)} · ${esc(nm(u))}, ${esc(who(u).des)}`,`<button class="btn" data-act="new-leave">${icon('cal')}Request leave</button><button class="btn pri" data-act="go" data-h="reports" data-set="rtab=mine">${icon('reports')}${rep?'View today’s report':'Write today’s report'}</button>`)+
+ `<div class="pn kpis ${q.length||can('review')?'':'k4'}">${kpi('My open tasks',mine.length,`${mine.filter(t=>t.status==='In progress').length} in progress`,'data-act="go" data-h="tasks" data-set="tstat=open&tmine=1"')}${kpi('Due in 7 days',wk.length,wk.length?`Next: ${fmtW(wk[0].due)}`:'Nothing due','data-act="go" data-h="tasks" data-set="tstat=open&tmine=1"')}${kpi('Overdue',od.length,od.length?'Update the owner or the date':'You are on schedule','data-act="go" data-h="tasks" data-set="tstat=overdue&tmine=1"',od.length?'bad':'ok')}${kpi('Today’s report',rep?'Submitted':'Not yet',rep?`at ${hhmm(rep.time)}`:`Due by ${hhmm(DUE_MIN)}`,'data-act="go" data-h="reports" data-set="rtab=mine"',rep?'ok':'')}${can('review')?kpi('Reviews waiting',q.length,q.length?'Drawings sent to you':'Queue is clear','data-act="go" data-h="approvals"'):''}</div>
+ <div class="grid2"><div>
+  <section class="pn"><div class="pn-h"><div><h2>My tasks</h2><p>Open tasks you own, by due date</p></div><a class="btn s" href="#tasks">All tasks</a></div>${taskTable(mine,{noOwner:true,emptyT:'No open tasks',emptyS:'New assignments from your project manager appear here.'})}</section>
+  <section class="pn"><div class="pn-h"><div><h2>This week</h2><p>Your deadlines and leave</p></div></div>${weekList(u)}</section>
+ </div><div>
+  <section class="pn"><div class="pn-h"><div><h2>Needs your attention</h2><p>Late work, blockers, rework and reviews</p></div></div>${attList(att,'Nothing late, blocked or returned.')}</section>
+ </div></div>`;
+}
+function dashAdmin(){
+ const present=EMP.filter(e=>['Present','Site visit','Half day'].includes(S.att[e.id].st)).length,leave=EMP.filter(e=>S.att[e.id].st==='On leave').length;
+ const pend=S.leaves.filter(l=>l.status==='Pending'),mon=TODAY.slice(0,7),spend=S.exp.filter(x=>x.date.slice(0,7)===mon).reduce((a,x)=>a+x.amt,0),ren=S.assets.filter(a=>diff(a.renew,TODAY)<=30).sort((a,b)=>a.renew.localeCompare(b.renew));
+ const y=prevWork(TODAY),c=compliance(y);
+ const attT=table([{h:'Employee'},{h:'Status'},{h:'In time'}],EMP.map(e=>{const a=S.att[e.id];return`<tr>${td('Employee',person(e.id,e.des))}${td('Status',bd(a.st==='On leave'||a.st==='Absent'?'ne':a.st==='Site visit'?'in':'ok',a.st))}${td('In time',`<span class="num">${a.in?hhmm(+a.in.slice(0,2)*60+ +a.in.slice(3)):'—'}</span>`)}</tr>`}));
+ return ph('Office dashboard',fmtLong(TODAY),`<button class="btn" data-act="new-expense">${icon('plus')}Add expense</button><button class="btn pri" data-act="go" data-h="admin" data-set="atab=att">Mark attendance</button>`)+
+ `<div class="pn kpis">${kpi('Present today',`${present}<span class="mu" style="font-size:16px;font-weight:500"> of ${EMP.length}</span>`,'Includes site visits','data-act="go" data-h="admin" data-set="atab=att"')}${kpi('On leave today',leave,leave?esc(EMP.filter(e=>S.att[e.id].st==='On leave').map(e=>e.name).join(', ')):'Everyone is in','data-act="go" data-h="admin" data-set="atab=leave"')}${kpi('Leave requests',pend.length,pend.length?'Waiting for approval':'None pending','data-act="go" data-h="admin" data-set="atab=leave"')}${kpi('Expenses this month',inr(spend),`${S.exp.filter(x=>x.date.slice(0,7)===mon).length} entries`,'data-act="go" data-h="admin" data-set="atab=exp"')}${kpi('Renewals in 30 days',ren.length,ren.length?`Next: ${esc(ren[0].name)}`:'None due','data-act="go" data-h="admin" data-set="atab=assets"',ren.length?'bad':'')}</div>
+ <div class="grid2"><div><section class="pn"><div class="pn-h"><div><h2>Attendance today</h2><p>${fmtLong(TODAY)}</p></div><button class="btn s" data-act="go" data-h="admin" data-set="atab=att">Edit</button></div>${attT}</section></div><div>
+  <section class="pn"><div class="pn-h"><div><h2>Leave requests</h2><p>Approve or reject pending requests</p></div></div>${pend.length?`<ul class="ls">${pend.map(l=>`<li><div class="grow"><p><b>${esc(nm(l.emp))}</b> · ${esc(l.type)}</p><p class="meta">${fmt(l.from)}${l.to!==l.from?' – '+fmt(l.to):''} · ${esc(l.reason)}</p></div><div class="acts"><button class="btn s" data-act="leave-reject" data-id="${l.id}">Reject</button><button class="btn s pri" data-act="leave-approve" data-id="${l.id}">Approve</button></div></li>`).join('')}</ul>`:empty('No pending requests','New requests from staff appear here.')}</section>
+  <section class="pn"><div class="pn-h"><div><h2>Missing reports</h2><p>${fmtW(y)}</p></div></div>${c.missing.length?`<ul class="ls">${c.missing.map(id=>`<li style="align-items:center"><span class="person grow">${av(id)}${esc(nm(id))}</span><button class="btn s" data-act="remind" data-ids="${id}">${icon('bell',16)}Remind</button></li>`).join('')}</ul>`:empty('Everyone reported','All expected reports were submitted.')}</section>
+  <section class="pn"><div class="pn-h"><div><h2>Renewals due</h2><p>Licences and contracts in the next 30 days</p></div></div>${ren.length?`<ul class="ls">${ren.map(a=>`<li><div class="grow"><p><b>${esc(a.name)}</b></p><p class="meta">${esc(a.type)} · ${esc(a.qty)}</p></div><span class="num soon">${fmt(a.renew)}</span></li>`).join('')}</ul>`:empty('Nothing due','')}</section>
+ </div></div>`;
+}
+
+/* ---------- projects ---------- */
+ROUTES.projects=()=>{
+ const u=S.ui,a=S.projects.filter(p=>p.status==='Active').length,h=S.projects.filter(p=>p.status==='On hold').length,d=S.projects.filter(p=>p.status==='Completed').length;
+ S.body=projBody;
+ return ph('Projects',`${a} active · ${h} on hold · ${d} completed`,can('project')?`<button class="btn pri" data-act="new-project">${icon('plus')}New project</button>`:'')+
+ `<div class="pn"><div class="fbar"><div class="srch">${icon('search',16)}<input class="inp" type="search" id="f-pq" placeholder="Search code, client or site" aria-label="Search projects" data-f="pq" value="${esc(u.pq)}"></div><select class="inp" id="f-pst" aria-label="Status" data-f="pst">${opt('open','Active and on hold',u.pst)}${opt('Active','Active',u.pst)}${opt('On hold','On hold',u.pst)}${opt('Completed','Completed',u.pst)}${opt('all','All projects',u.pst)}</select><select class="inp" id="f-ppm" aria-label="Project manager" data-f="ppm">${opt('','All project managers',u.ppm)}${opt('E01','Anand Deshpande',u.ppm)}${opt('U0','Rajesh Kulkarni',u.ppm)}</select></div><div id="pg-body">${projBody()}</div></div>`;
+};
+function projBody(){
+ const u=S.ui,q=u.pq.toLowerCase();
+ const list=S.projects.filter(p=>(u.pst==='all'||(u.pst==='open'?p.status!=='Completed':p.status===u.pst))&&(!u.ppm||p.pm===u.ppm)&&(!q||[p.id,p.client,p.title,p.site].join(' ').toLowerCase().includes(q))).sort((a,b)=>(a.status==='Completed')-(b.status==='Completed')||a.due.localeCompare(b.due));
+ if(!list.length)return empty('No projects match these filters','Try another search term or status.',`<button class="btn" data-act="clear-f" data-keys="pq,pst,ppm">Clear filters</button>`);
+ return table([{h:'Project'},{h:'Site'},{h:'Project manager'},{h:'Current stage'},{h:'Progress'},{h:'Target'},{h:'Status'}],list.map(p=>{const s=stageLabel(p);return`<tr data-act="open-project" data-id="${p.id}">${td('Project',`<button class="lnk" data-act="open-project" data-id="${p.id}">${esc(p.client)}</button><span class="sub"><span class="code">${p.id}</span> · ${esc(p.title)}</span>`,'wrapc')}${td('Site',esc(p.site))}${td('Project manager',esc(nm(p.pm)))}${td('Current stage',`${esc(s.t)}<span class="sub">${esc(s.sub)}</span>`)}${td('Progress',pbar(prog(p),p.status==='Completed'?'ok':health(p)==='late'?'ba':''))}${td('Target',`<span class="num">${fmt(p.due)}</span><span class="sub">${p.status==='Completed'?'Closed '+fmt(p.closed):esc(rel(p.due))}</span>`)}${td('Status',hBadge(p))}</tr>`}));
+}
+const tabs=(key,items)=>`<div class="tabs" role="tablist">${items.map(([v,l])=>`<button role="tab" aria-selected="${S.ui[key]===v}" data-act="tab" data-k="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;
+ROUTES.project=id=>{
+ const p=P(id);
+ if(!p)return ph('Project not found','',null,`<a class="back" href="#projects">${icon('left',16)}Projects</a>`)+`<div class="pn">${empty('This project does not exist','The link may be wrong or the project was removed.',`<a class="btn" href="#projects">Back to projects</a>`)}</div>`;
+ const ts=S.tasks.filter(t=>t.p===id),open=ts.filter(isOpen),dw=S.dwg.filter(d=>d.p===id),iss=dw.filter(d=>d.status==='Issued').length,fc=forecast(p),st=S.stages[id];
+ const acts=[can('assign')&&p.status==='Active'?`<button class="btn" data-act="new-task" data-p="${id}">${icon('plus')}New task</button>`:'',can('project')&&p.status==='On hold'?`<button class="btn" data-act="resume" data-id="${id}">Resume project</button>`:'',can('project')&&p.status==='Active'?`<button class="btn" data-act="hold" data-id="${id}">${icon('pause')}Put on hold</button><button class="btn pri" data-act="close-project" data-id="${id}">Close project</button>`:''].join('');
+ const strip=`<ol class="strip">${st.map(s=>`<li class="s-${s.status}"><i></i><button class="lnk" style="font-weight:400" data-act="open-stage" data-p="${id}" data-n="${s.n}"><span><b>${s.n}. ${esc(STG[s.n-1].short)}</b>${SST[s.status][2]}${stageLate(s)?' · <span class="late">late</span>':''}${s.override?' · override':''}</span></button></li>`).join('')}</ol>`;
+ let body='';
+ const tab=S.ui.ptab;
+ if(tab==='tasks')body=`<div class="pn">${taskTable([...open.sort((a,b)=>a.due.localeCompare(b.due)),...ts.filter(t=>!isOpen(t))],{noProject:true,emptyT:'No tasks yet',emptyS:'Create the first task for this project.',emptyBtn:can('assign')&&p.status==='Active'?`<button class="btn pri" data-act="new-task" data-p="${id}">New task</button>`:''})}</div>`;
+ else if(tab==='drawings')body=`<div class="pn">${dwgTable(dw,{noProject:true,emptyT:'No drawings yet',emptyS:'Drawings uploaded for this project appear here.'})}</div>`;
+ else if(tab==='activity'){const l=S.log.filter(x=>x.p===id).sort((a,b)=>(b.date+pad(b.time)).localeCompare(a.date+pad(a.time)));body=`<div class="pn">${l.length?`<ul class="ls">${l.map(x=>`<li>${av(x.user)}<div class="grow"><p>${esc(x.text)}</p><p class="meta">${esc(nm(x.user))} · ${fmtW(x.date)}, ${hhmm(x.time)}</p></div></li>`).join('')}</ul>`:empty('No activity yet','Changes to this project are recorded here.')}</div>`}
+ else body=`<div class="pn">${table([{h:'Stage'},{h:'Owner'},{h:'Reviewer'},{h:'Planned'},{h:'Actual'},{h:'Status'}],st.map(s=>`<tr data-act="open-stage" data-p="${id}" data-n="${s.n}">${td('Stage',`<button class="lnk" data-act="open-stage" data-p="${id}" data-n="${s.n}">${s.n}. ${esc(sname(s.n))}</button>${[6,7].includes(s.n)?'<span class="sub">Runs in parallel with stage '+(s.n===6?7:6)+'</span>':''}`,'wrapc')}${td('Owner',s.status==='na'?'—':esc(nm(s.owner)))}${td('Reviewer',s.status==='na'?'—':esc(nm(s.reviewer)))}${td('Planned',s.status==='na'?'—':`<span class="num">${fmt(s.ps)} – ${fmt(s.pe)}</span>`)}${td('Actual',s.ae?`<span class="num">${fmt(s.as)} – ${fmt(s.ae)}</span>`:s.as?`<span class="num">From ${fmt(s.as)}</span>`:'—')}${td('Status',sBadge(s)+(stageLate(s)?`<span class="sub late">${plural(-diff(s.pe,TODAY),'day')} past plan</span>`:'')+(s.override?'<span class="sub">Completed with override</span>':''))}</tr>`))}</div>`;
+ return ph(p.client,`<span class="code">${p.id}</span> · ${esc(p.title)} · ${esc(p.site)} &nbsp;${hBadge(p)}`,acts,`<a class="back" href="#projects">${icon('left',16)}Projects</a>`)+
+ (p.status==='On hold'?`<div class="alert wa" style="margin-bottom:16px">${icon('pause')}<div><b>Project on hold</b>${esc(p.holdReason)}</div></div>`:'')+
+ `<dl class="facts"><div><dt>Project manager</dt><dd>${esc(nm(p.pm))}</dd></div><div><dt>Started</dt><dd class="num">${fmtY(p.start)}</dd></div><div><dt>Target completion</dt><dd class="num">${fmtY(p.due)}</dd></div><div><dt>Forecast</dt><dd class="num ${fc!==p.due?'late':''}">${p.status==='Completed'?'Closed '+fmt(p.closed):fc!==p.due?`${fmt(fc)} (+${diff(fc,p.due)} d)`:'On target'}</dd></div><div><dt>Progress</dt><dd class="num">${prog(p)}%</dd></div><div><dt>Open tasks</dt><dd class="num">${open.length} of ${ts.length}</dd></div><div><dt>Drawings issued</dt><dd class="num">${iss} of ${dw.length}</dd></div><div><dt>Priority</dt><dd class="pri-${p.pri}">${p.pri}</dd></div></dl>
+ <section class="pn pn-b" style="margin:16px 0 18px"><div class="pn-row" style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px"><h2>Workflow</h2><span class="sm mu">Select a stage for owners, dates and actions</span></div>${strip}</section>
+ ${tabs('ptab',[['workflow','Stages'],['tasks',`Tasks <span class="mu">${ts.length}</span>`],['drawings',`Drawings <span class="mu">${dw.length}</span>`],['activity','Activity']])}${body}`;
+};
+
+/* ---------- workflow ---------- */
+ROUTES.workflow=()=>{
+ S.body=wfBody;
+ const soon=[];S.projects.filter(p=>p.status==='Active').forEach(p=>S.stages[p.id].filter(s=>['active','review'].includes(s.status)&&diff(s.pe,TODAY)<=7).forEach(s=>soon.push({p,s})));
+ soon.sort((a,b)=>a.s.pe.localeCompare(b.s.pe));
+ const flow=['1','2','3','4','5',['6','7'],'8','9'].map(x=>Array.isArray(x)?`<span style="display:inline-grid;gap:4px">${x.map(n=>`<span class="chip" title="${esc(sname(+n))}">${n}. ${esc(STG[n-1].short)}</span>`).join('')}</span>`:`<span class="chip" title="${esc(sname(+x))}">${x}. ${esc(STG[x-1].short)}</span>`).join(`<span class="mu" aria-hidden="true">→</span>`);
+ return ph('Workflow','Every industrial shed moves through the same nine design stages. Select any cell to see the stage, its owner and its tasks.')+
+ `<div class="pn"><div class="fbar"><div class="legend">${['done','active','review','todo','hold','na'].map(k=>`<span><span class="cell ${k}" aria-hidden="true"></span>${SST[k][2]}</span>`).join('')}<span><span class="cell active lt" aria-hidden="true"></span>Past planned finish</span></div><label class="chk" style="margin-left:auto"><input type="checkbox" data-f="wdone" ${S.ui.wdone?'checked':''}>Show completed projects</label></div><div id="pg-body">${wfBody()}</div></div>
+ <div class="gap"></div><div class="grid2"><div><section class="pn"><div class="pn-h"><div><h2>Stages finishing soon or late</h2><p>In-progress stages with a planned finish in the next 7 days</p></div></div>${soon.length?table([{h:'Stage'},{h:'Project'},{h:'Owner'},{h:'Planned finish'}],soon.map(({p,s})=>`<tr data-act="open-stage" data-p="${p.id}" data-n="${s.n}">${td('Stage',`<button class="lnk" data-act="open-stage" data-p="${p.id}" data-n="${s.n}">${s.n}. ${esc(sname(s.n))}</button>`,'wrapc')}${td('Project',`${esc(p.client)}<span class="sub code">${p.id}</span>`)}${td('Owner',esc(nm(s.owner)))}${td('Planned finish',`<span class="num ${diff(s.pe,TODAY)<0?'late':'soon'}">${fmt(s.pe)}</span><span class="sub">${esc(rel(s.pe))}</span>`)}</tr>`)):empty('Nothing finishing this week','')}</section></div>
+ <div><section class="pn"><div class="pn-h"><h2>How the stages connect</h2></div><div class="pn-b" style="display:grid;gap:14px"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">${flow}</div><p class="mu">Stages run in order. Secondary structure and purlin drawings run in parallel after the primary structure. Sheeting starts when both are complete.</p><p class="mu">A stage cannot be completed while an earlier stage is still open. A project manager can override this with a recorded reason. Plinth beam design and sheeting design can be left out of a project’s scope.</p></div></section></div></div>`;
+};
+function wfBody(){
+ const list=S.projects.filter(p=>S.ui.wdone||p.status!=='Completed').sort((a,b)=>(a.status==='Completed')-(b.status==='Completed')||a.due.localeCompare(b.due));
+ return`<div class="mxw"><table class="mx"><thead><tr><th scope="col">Project</th>${STG.map(s=>`<th scope="col" title="${esc(s.name)}"><b>${s.n}</b>${esc(s.short)}</th>`).join('')}</tr></thead><tbody>${list.map(p=>`<tr><td><button class="lnk" data-act="open-project" data-id="${p.id}">${esc(p.client)}</button><span class="sub" style="display:block;font-size:13px;color:var(--mu)"><span class="code">${p.id}</span> · ${pbarText(p)}</span></td>${S.stages[p.id].map(s=>{const lt=stageLate(s),lab=`${p.client}, stage ${s.n} ${sname(s.n)}: ${SST[s.status][2]}${lt?', past planned finish':''}`;return`<td><button class="cell ${s.status}${lt?' lt':''}" data-act="open-stage" data-p="${p.id}" data-n="${s.n}" aria-label="${esc(lab)}" title="${esc(`${sname(s.n)} · ${SST[s.status][2]}${s.status==='na'?'':` · ${nm(s.owner)} · planned ${fmt(s.ps)}–${fmt(s.pe)}`}`)}">${icon(SST[s.status][1],16)}</button></td>`}).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+const pbarText=p=>`${prog(p)}% · ${p.status==='Completed'?'closed':'due '+fmt(p.due)}`;
+
+/* stage drawer */
+function stageDrawer(pid,n){return()=>{
+ const p=P(pid),s=stg(pid,n),miss=predsDone(pid,n),ts=S.tasks.filter(t=>t.p===pid&&t.s===n),ot=ts.filter(isOpen),edit=can('stage')&&p.status==='Active'&&s.status!=='na';
+ const err=S.ui.stErr&&S.ui.stErr.pid===pid&&S.ui.stErr.n===n?S.ui.stErr:null;
+ let foot='';
+ if(edit&&s.status==='todo')foot=`<button class="btn pri" data-act="stage-start" data-p="${pid}" data-n="${n}">Start stage</button>`;
+ if(edit&&s.status==='active')foot=`<button class="btn" data-act="stage-review" data-p="${pid}" data-n="${n}">${icon('eye',16)}Send for review</button><button class="btn pri" data-act="stage-complete" data-p="${pid}" data-n="${n}">${icon('check',16)}Mark complete</button>`;
+ if(edit&&s.status==='review')foot=`<button class="btn" data-act="stage-reopen" data-p="${pid}" data-n="${n}">Return to in progress</button><button class="btn pri" data-act="stage-complete" data-p="${pid}" data-n="${n}">${icon('check',16)}Mark complete</button>`;
+ const errBox=err?`<div class="alert ba" role="alert">${icon('alert')}<div><b>${err.kind==='start'?'This stage cannot start yet':'This stage cannot be completed yet'}</b><ul style="margin:6px 0 0;padding-left:18px">${err.miss.map(k=>`<li>Stage ${k}, ${esc(sname(k))}, is ${SST[stg(pid,k).status][2].toLowerCase()}</li>`).join('')}${(err.tasks||[]).map(id=>`<li>${id} ${esc(T(id).title)} is ${T(id).status.toLowerCase()}</li>`).join('')}</ul>${can('override')?`<form data-form="stage-override" data-p="${pid}" data-n="${n}" data-kind="${err.kind}" class="form" style="margin-top:12px;gap:10px">${fld('reason','Reason for override',ta('reason','','rows="2" placeholder="For example: client approved foundation drawing by email on 4 Dec"'),{req:true,hint:'The reason, your name and the time are saved in the project activity.'})}<div><button class="btn pri s" type="submit">${err.kind==='start'?'Start with override':'Complete with override'}</button></div></form>`:'<p class="meta" style="margin-top:6px">Ask the project manager to record an override.</p>'}</div></div>`:'';
+ return dwHead(`${n}. ${sname(n)}`,`${esc(p.client)} · <span class="code">${p.id}</span>`,`<div style="margin-bottom:6px">${sBadge(s)}${stageLate(s)?` <span class="bd bd-ba">${icon('clock',14)}${plural(-diff(s.pe,TODAY),'day')} past plan</span>`:''}</div>`)+
+ `<div class="dw-b">${errBox}${p.status==='On hold'?`<div class="alert wa">${icon('pause')}<div><b>Project on hold</b>${esc(p.holdReason)}</div></div>`:''}${s.override?`<div class="alert in">${icon('alert')}<div><b>Completed with override</b>${esc(s.override.reason)}<p class="meta">${esc(nm(s.override.by))} · ${fmtW(s.override.date)}</p></div></div>`:''}
+ ${s.status==='na'?`<p class="mu">This stage is not in the scope of this project.</p>`:`<section><h3>Assignment</h3>${edit?`<form data-form="stage-assign" data-p="${pid}" data-n="${n}" class="form" style="gap:12px"><div class="frow">${fld('owner','Stage owner',sel('owner',empOpts(s.owner)))}${fld('reviewer','Reviewer',sel('reviewer',opt('U0','Rajesh Kulkarni · Principal',s.reviewer)+empOpts(s.reviewer,e=>['E01','E02','E05'].includes(e.id))))}</div><div><button class="btn s" type="submit">Save assignment</button></div></form>`:`<dl class="kv"><dt>Owner</dt><dd>${esc(nm(s.owner))}</dd><dt>Reviewer</dt><dd>${esc(nm(s.reviewer))}</dd></dl>`}</section>
+ <section><h3>Schedule</h3><dl class="kv"><dt>Planned</dt><dd class="num">${fmtY(s.ps)} – ${fmtY(s.pe)}</dd><dt>Actual start</dt><dd class="num">${s.as?fmtY(s.as):'Not started'}</dd><dt>Actual finish</dt><dd class="num">${s.ae?fmtY(s.ae):'—'}</dd></dl></section>
+ <section><h3>Depends on</h3>${PRED[n].length?`<ul class="ls" style="border:1px solid var(--ln2);border-radius:6px">${PRED[n].map(k=>`<li style="align-items:center;padding:9px 12px"><span class="grow">${k}. ${esc(sname(k))}</span>${sBadge(stg(pid,k))}</li>`).join('')}</ul>`:'<p class="mu">Nothing. This is the first stage.</p>'}${miss.length&&s.status==='todo'?`<p class="meta">Can start once stage ${miss.join(' and ')} ${miss.length>1?'are':'is'} complete.</p>`:''}</section>
+ <section><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>Tasks in this stage</h3>${can('assign')&&p.status==='Active'?`<button class="btn s" data-act="new-task" data-p="${pid}" data-s="${n}">${icon('plus',16)}Add task</button>`:''}</div>${ts.length?`<ul class="ls" style="border:1px solid var(--ln2);border-radius:6px">${ts.map(t=>`<li style="padding:9px 12px;align-items:center"><div class="grow"><button class="lnk" data-act="open-task" data-id="${t.id}">${esc(t.title)}</button><p class="meta">${t.id} · ${esc(nm(t.owner))} · due ${fmt(t.due)}</p></div>${tBadge(t)}</li>`).join('')}</ul>`:'<p class="mu">No tasks yet.</p>'}${ot.length&&['active','review'].includes(s.status)?`<p class="meta">${plural(ot.length,'open task')} must be completed before this stage can be closed.</p>`:''}</section>`}
+ </div>${foot?`<div class="dw-f">${foot}</div>`:''}`;
+}}
+
+/* ---------- tasks ---------- */
+const TGROUP={open:['All open',isOpen],'Not started':['Not started',t=>t.status==='Not started'],'In progress':['In progress',t=>t.status==='In progress'],'In review':['In review',t=>t.status==='In review'],overdue:['Overdue',isOverdue],'On hold':['On hold',t=>t.status==='On hold'],Completed:['Completed',t=>t.status==='Completed'],all:['All',()=>true]};
+ROUTES.tasks=()=>{
+ const u=S.ui;if(u.tmine===undefined)u.tmine=['engineer','draughtsman','checker'].includes(S.role)?'1':'';
+ S.body=taskBody;
+ return ph('Task allocation','Assign work with one accountable owner, then follow it through review to completion.',can('assign')?`<button class="btn pri" data-act="new-task">${icon('plus')}New task</button>`:'')+
+ `<div class="pn"><div class="fbar"><div class="srch">${icon('search',16)}<input class="inp" type="search" id="f-tq" placeholder="Search task, ID or client" aria-label="Search tasks" data-f="tq" value="${esc(u.tq)}"></div><select class="inp" id="f-tp" aria-label="Project" data-f="tp">${opt('','All projects',u.tp)}${S.projects.map(p=>opt(p.id,`${short(p.id)} · ${p.client}`,u.tp)).join('')}</select><select class="inp" id="f-to" aria-label="Owner" data-f="to">${opt('','All owners',u.to)}${TECH.map(e=>opt(e.id,e.name,u.to)).join('')}</select><select class="inp" id="f-tpr" aria-label="Priority" data-f="tpr">${opt('','Any priority',u.tpr)}${['High','Medium','Low'].map(x=>opt(x,x+' priority',u.tpr)).join('')}</select>${TECH.some(e=>e.id===me())?`<label class="chk"><input type="checkbox" data-f="tmine" ${u.tmine?'checked':''}>Only my tasks</label>`:''}</div><div id="pg-body">${taskBody()}</div></div>`;
+};
+function taskBody(){
+ const u=S.ui,q=(u.tq||'').toLowerCase();
+ const base=S.tasks.filter(t=>(!u.tp||t.p===u.tp)&&(!u.to||t.owner===u.to)&&(!u.tpr||t.pri===u.tpr)&&(!u.tmine||t.owner===me()||t.contrib.includes(me()))&&(!q||[t.id,t.title,P(t.p).client,t.p].join(' ').toLowerCase().includes(q)));
+ const g=TGROUP[u.tstat]?u.tstat:'open';
+ let list=base.filter(TGROUP[g][1]);
+ list.sort((a,b)=>g==='Completed'?b.due.localeCompare(a.due):(isOverdue(b)-isOverdue(a))||a.due.localeCompare(b.due));
+ const seg=`<div class="seg" role="group" aria-label="Filter by status">${Object.entries(TGROUP).map(([k,[l,f]])=>`<button aria-pressed="${g===k}" data-act="tstat" data-v="${k}">${l}<span class="c">${base.filter(f).length}</span></button>`).join('')}</div>`;
+ const filtered=u.tq||u.tp||u.to||u.tpr||u.tmine;
+ return seg+`<div style="border-top:1px solid var(--ln)">${taskTable(list,{emptyT:g==='overdue'?'Nothing is overdue':'No tasks match',emptyS:g==='overdue'?'Every open task is within its due date.':'Try another status or clear the filters.',emptyBtn:filtered?`<button class="btn" data-act="clear-f" data-keys="tq,tp,to,tpr,tmine">Clear filters</button>`:''})}</div>`;
+}
+function taskDrawer(id){return()=>{
+ const t=T(id);if(!t)return dwHead('Task not found','')+`<div class="dw-b">${empty('This task no longer exists','')}</div>`;
+ const p=P(t.p),mgr=can('assign'),mine=t.owner===me(),edit=(mgr||mine)&&p.status!=='Completed';
+ const deps=t.deps.map(T).filter(Boolean);
+ const logs=visibleReports().flatMap(r=>r.entries.filter(e=>e.task===id).map(e=>({...e,emp:r.emp,date:r.date}))).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8);
+ const sts=['Not started','In progress','In review','On hold',...(mgr?['Completed']:[])];
+ const form=edit?`<form id="task-form" data-form="task-save" data-id="${id}" class="form" novalidate>
+  <div class="frow">${fld('status','Status',sel('status',sts.map(s=>opt(s,s,t.status)).join('')+(!mgr&&t.status==='Completed'?opt('Completed','Completed','Completed'):'')))}${fld('pri','Priority',sel('pri',['High','Medium','Low'].map(x=>opt(x,x,t.pri)).join(''),mgr?'':'disabled'))}</div>
+  <div class="fld"><label for="f-prog">Progress</label><div style="display:flex;gap:14px;align-items:center"><input type="range" id="f-prog" name="prog" min="0" max="100" step="5" value="${t.prog}" data-out="prog-out" aria-describedby="prog-out"><output id="prog-out" class="num" style="min-width:3em;text-align:right;font-weight:600">${t.prog}%</output></div></div>
+  ${mgr?`<div class="frow">${fld('owner','Owner',sel('owner',empOpts(t.owner)))}${fld('due','Due date',inp('due',`type="date" value="${t.due}" min="${t.start}" data-reveal="due-reason" data-orig="${t.due}"`))}</div><div id="due-reason" hidden>${fld('dueReason','Reason for changing the due date',inp('dueReason','placeholder="For example: client sent revised layout on 3 Dec"'),{req:true,hint:'Date changes are kept with the original due date.'})}</div>`:''}
+ </form>`:'';
+ return dwHead(t.title,`${esc(p.client)} · Stage ${t.s}, ${esc(sname(t.s))}`,`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><span class="code">${t.id}</span>${tBadge(t)}${isOverdue(t)?bd('ba',plural(-diff(t.due,TODAY),'day')+' late','alert'):''}</div>`)+
+ `<div class="dw-b">${p.status==='On hold'?`<div class="alert wa">${icon('pause')}<div><b>Project on hold</b>${esc(p.holdReason)}</div></div>`:''}${form}
+ <section><h3>Details</h3><dl class="kv"><dt>Project</dt><dd><button class="lnk" data-act="open-project" data-id="${p.id}">${esc(p.client)}</button> <span class="code">${p.id}</span></dd><dt>Owner</dt><dd>${esc(nm(t.owner))}${onLeave(t.owner,TODAY)?' <span class="bd bd-ne">On leave today</span>':''}</dd><dt>Contributors</dt><dd>${t.contrib.length?esc(t.contrib.map(nm).join(', ')):'None'}</dd><dt>Start</dt><dd class="num">${fmtY(t.start)}</dd><dt>Due</dt><dd><span class="num ${isOverdue(t)?'late':''}">${fmtY(t.due)}</span>${t.base!==t.due?` <span class="mu sm">(originally ${fmt(t.base)})</span>`:''}</dd><dt>Effort</dt><dd><span class="num">${t.logged} h logged of ${t.est} h estimated</span>${pbar(Math.round(t.logged/t.est*100),t.logged>t.est?'ba':'')}</dd><dt>Depends on</dt><dd>${deps.length?deps.map(d=>`<div><button class="lnk" data-act="open-task" data-id="${d.id}">${d.id}</button> ${esc(d.title)} · ${esc(d.status.toLowerCase())}</div>`).join(''):'None'}</dd></dl></section>
+ <section><h3>Scope</h3><p>${esc(t.desc)}</p></section>
+ ${t.dueLog.length?`<section><h3>Date changes</h3><ul class="tl">${t.dueLog.map(x=>`<li><p>Moved from ${fmt(x.from)} to ${fmt(x.to)}</p><p class="meta">${esc(nm(x.by))} · ${fmtW(x.date)} · ${esc(x.reason)}</p></li>`).join('')}</ul></section>`:''}
+ <section><h3>From daily reports</h3>${logs.length?`<ul class="tl">${logs.map(l=>`<li><p>${esc(l.work)}</p><p class="meta">${esc(nm(l.emp))} · ${fmtW(l.date)} · ${l.hours} h${l.prog!=null?` · progress ${l.prog}%`:''}</p></li>`).join('')}</ul>`:'<p class="mu">No time reported against this task yet.</p>'}</section>
+ <section><h3>Comments</h3>${t.comments.length?t.comments.map(c=>`<div class="cmt"><p class="meta">${esc(nm(c.by))} · ${fmtW(c.at)}, ${hhmm(c.time)}</p><p>${esc(c.text)}</p></div>`).join(''):'<p class="mu">No comments yet.</p>'}
+ <form data-form="task-comment" data-id="${id}" class="form" style="gap:8px;margin-top:4px" novalidate>${fld('comment','Add a comment',ta('comment','','rows="2" placeholder="Ask a question or record a decision"'))}<div><button class="btn s" type="submit">Post comment</button></div></form></section>
+ </div>${edit?`<div class="dw-f"><button class="btn" data-act="close-drawer">Cancel</button><button class="btn pri" type="submit" form="task-form">Save changes</button></div>`:''}`;
+}}
+function newTaskModal(pid,sn){
+ const act=S.projects.filter(p=>p.status==='Active');
+ if(!act.length){toast('There are no active projects to add tasks to.','bad');return}
+ const p0=pid&&P(pid)?.status==='Active'?pid:act[0].id;
+ const stOpts=pp=>S.stages[pp].filter(s=>s.status!=='na').map(s=>opt(s.n,`${s.n}. ${sname(s.n)}${s.status==='done'?' (complete)':''}`,sn||curStages(P(pp))[0]?.n||S.stages[pp].find(x=>x.status==='todo')?.n)).join('');
+ const depOpts=pp=>opt('','No dependency','')+S.tasks.filter(t=>t.p===pp&&isOpen(t)).map(t=>opt(t.id,`${t.id} · ${t.title}`,'')).join('');
+ newTaskModal.st=stOpts;newTaskModal.dep=depOpts;
+ openModal(`<form data-form="new-task" novalidate style="display:contents">${mdHead('New task','One owner is accountable for the task and reports its progress.')}<div class="dw-b"><div class="form">
+  <div class="frow">${fld('proj','Project',sel('proj',act.map(p=>opt(p.id,`${short(p.id)} · ${p.client}`,p0)).join(''),'data-chg="nt-proj"'),{req:true})}${fld('stage','Workflow stage',sel('stage',stOpts(p0)),{req:true})}</div>
+  ${fld('title','Task',inp('title','maxlength="120" placeholder="For example: Purlin layout for grids 1–14" autocomplete="off"'),{req:true})}
+  ${fld('desc','Scope and notes',ta('desc','','rows="2" placeholder="Inputs, references and what done looks like"'))}
+  <div class="frow">${fld('owner','Owner',sel('owner',opt('','Choose an owner','')+empOpts(''),'data-chg="nt-owner"'),{req:true,hint:'Select an owner to see their current load.'})}${fld('pri','Priority',sel('pri',['High','Medium','Low'].map(x=>opt(x,x,'Medium')).join('')))}</div>
+  <div class="fld" data-for="contrib"><span class="lbl" id="lbl-contrib">Contributors</span><div class="checks" role="group" aria-labelledby="lbl-contrib">${TECH.map(e=>`<label class="chk"><input type="checkbox" name="contrib" value="${e.id}">${esc(e.name)} <span class="mu sm">${esc(e.des.replace(' (Checker)',''))}</span></label>`).join('')}</div></div>
+  <div class="frow three">${fld('start','Start',inp('start',`type="date" value="${TODAY}"`),{req:true})}${fld('due','Due',inp('due',`type="date" min="${TODAY}"`),{req:true})}${fld('est','Estimate (hours)',inp('est','type="number" min="0.5" max="200" step="0.5" inputmode="decimal" placeholder="16"'),{req:true})}</div>
+  ${fld('dep','Depends on',sel('dep',depOpts(p0)),{hint:'The task cannot be completed before this one.'})}
+ </div></div><div class="dw-f"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn pri" type="submit">Create task</button></div></form>`);
+}
+
+/* ---------- daily reports ---------- */
+ROUTES.reports=()=>{
+ const av2=[...(can('report')?[['mine','My report']]:[]),...(can('team')?[['team','Team reports'],['blockers',`Blockers <span class="mu">${S.blockers.filter(b=>b.status==='Open').length}</span>`]]:[])];
+ if(!av2.some(([k])=>k===S.ui.rtab))S.ui.rtab=av2[0][0];
+ const tab=S.ui.rtab;
+ S.body=tab==='team'?teamBody:tab==='blockers'?blockBody:null;
+ const head=ph('Daily reports',`Technical staff report hours, progress and blockers every working day by ${hhmm(DUE_MIN)}.`);
+ if(tab==='mine')return head+(av2.length>1?tabs('rtab',av2):'')+myReport();
+ if(tab==='blockers')return head+tabs('rtab',av2)+`<div class="pn"><div class="seg" role="group" aria-label="Blocker status">${['Open','Resolved'].map(k=>`<button aria-pressed="${(S.ui.bst||'Open')===k}" data-act="bst" data-v="${k}">${k}<span class="c">${S.blockers.filter(b=>b.status===k).length}</span></button>`).join('')}</div><div id="pg-body" style="border-top:1px solid var(--ln)">${blockBody()}</div></div>`;
+ const day=S.ui.rday||TODAY;
+ return head+(av2.length>1?tabs('rtab',av2):'')+`<div class="pn"><div class="fbar"><button class="btn icon" data-act="rday" data-v="${prevWork(day)}" aria-label="Previous working day">${icon('left')}</button><input class="inp" type="date" id="f-rday" aria-label="Report date" value="${day}" max="${TODAY}" data-chg="rday-pick" style="width:170px"><button class="btn icon" data-act="rday" data-v="${addDays(day,parse(day).getDay()===6?2:1)}" aria-label="Next working day" ${day>=TODAY?'disabled':''}>${icon('right')}</button>${day!==TODAY?`<button class="btn s ghost" data-act="rday" data-v="${TODAY}">Today</button>`:''}<span class="mu sm" style="margin-left:auto">${fmtLong(day)}</span></div><div id="pg-body">${teamBody()}</div></div>`;
+};
+function teamBody(){
+ const day=S.ui.rday||TODAY;
+ if(!isWork(day))return empty('Sunday is not a working day','Pick another date to see reports.');
+ const c=compliance(day),rs=TECH.map(e=>({e,r:repOf(e.id,day),l:onLeave(e.id,day)}));
+ const hrs=rs.reduce((a,x)=>a+(x.r?x.r.entries.reduce((s,e)=>s+e.hours,0):0),0);
+ const missLabel=c.pending?'Pending':'Missing';
+ const strip=`<div class="kpis k4" style="border-bottom:1px solid var(--ln);margin:0">${stat('Submitted',`${c.sub}<span class="mu" style="font-size:16px;font-weight:500"> of ${c.exp}</span>`,c.pending?`Due by ${hhmm(DUE_MIN)} today`:'Expected reports')}${stat('Late',c.late,'Submitted after the deadline')}${stat(missLabel,c.missing.length,c.missing.length&&!c.pending?esc(c.missing.map(first).join(', ')):c.pending?'Not submitted yet':'Everyone reported',c.missing.length&&!c.pending?'bad':'')}${stat('Hours logged',`${hrs}`,`Across ${plural(c.sub,'report')}`)}</div>`;
+ const rows=rs.map(({e,r,l})=>{
+  const st=l?bd('ne','On leave','cal'):r?(r.late?bd('wa','Late','clock'):bd('ok','On time','check')):c.pending?bd('ne','Pending','clock'):bd('ba','Missing','alert');
+  const h=r?r.entries.reduce((s,x)=>s+x.hours,0):0;
+  const projs=r?[...new Set(r.entries.map(x=>T(x.task)?short(T(x.task).p):'Office'))].join(', '):'';
+  return`<tr${r?` data-act="open-report" data-id="${r.id}"`:''}>${td('Employee',r?`<button class="lnk" data-act="open-report" data-id="${r.id}">${person(e.id,e.des)}</button>`:person(e.id,e.des))}${td('Status',st)}${td('Submitted',r?`<span class="num">${r.time>=24*60?'Next day ':''}${hhmm(r.time%(24*60))}</span>`:'—')}${td('Hours',r?`<span class="num">${h}</span>`:'—')}${td('Projects',r?`<span class="code">${esc(projs)}</span>`:'—')}${td('Blocker',r&&r.blocker?`<span class="sev2" title="${esc(r.blocker)}">${icon('block',16)}</span> <span class="sm">Yes</span>`:'—')}${td('',!r&&!l?`<button class="btn s" data-act="remind" data-ids="${e.id}">${icon('bell',16)}Remind</button>`:r?`<button class="btn s ghost" data-act="open-report" data-id="${r.id}">View</button>`:'')}</tr>`;
+ });
+ return strip+table([{h:'Employee'},{h:'Status'},{h:'Submitted'},{h:'Hours'},{h:'Projects'},{h:'Blocker'},{h:''}],rows);
+}
+function blockBody(){
+ const k=S.ui.bst||'Open',list=S.blockers.filter(b=>b.status===k).sort((a,b)=>b.date.localeCompare(a.date));
+ if(!list.length)return empty(k==='Open'?'No open blockers':'No resolved blockers yet',k==='Open'?'Blockers raised in daily reports appear here until someone resolves them.':'');
+ return table([{h:'Blocker'},{h:'Raised by'},{h:'Waiting on'},{h:'Raised'},{h:k==='Open'?'':'Resolution'}],list.map(b=>`<tr>${td('Blocker',`${esc(b.text)}<span class="sub">${T(b.task)?`<button class="lnk code" data-act="open-task" data-id="${b.task}">${b.task}</button> · ${esc(P(T(b.task).p).client)}`:''}</span>`,'wrapc')}${td('Raised by',esc(nm(b.emp)))}${td('Waiting on',esc(b.on))}${td('Raised',`<span class="num">${fmt(b.date)}</span><span class="sub">${esc(rel(b.date))}</span>`)}${td(k==='Open'?'':'Resolution',k==='Open'?(can('stage')||can('team')?`<button class="btn s" data-act="resolve" data-id="${b.id}">Resolve</button>`:''):`${esc(b.note)}`)}</tr>`));
+}
+function reportDrawer(id){return()=>{
+ const r=S.reports.find(x=>x.id===id);const h=r.entries.reduce((s,e)=>s+e.hours,0);
+ return dwHead(nm(r.emp),`Daily report for ${fmtLong(r.date)}`,`<div style="margin-bottom:6px">${r.late?bd('wa','Late','clock'):bd('ok','On time','check')}</div>`)+
+ `<div class="dw-b"><dl class="kv"><dt>Submitted</dt><dd class="num">${r.time>=24*60?'Next day, '+hhmm(r.time-24*60):hhmm(r.time)}</dd><dt>Total hours</dt><dd class="num">${h} h</dd></dl>
+ <section><h3>Work done</h3>${r.entries.map(e=>`<div class="cmt"><p class="meta">${T(e.task)?`<button class="lnk code" data-act="open-task" data-id="${e.task}">${e.task}</button> · ${esc(P(T(e.task).p).client)}`:esc(INTERNAL[e.task]||e.task)} · ${e.hours} h${e.prog!=null?` · progress ${e.prog}%`:''}</p><p>${T(e.task)?`<b style="font-weight:500">${esc(T(e.task).title)}</b><br>`:''}${esc(e.work)}</p></div>`).join('')}</section>
+ <section><h3>Blockers</h3><p class="${r.blocker?'':'mu'}">${r.blocker?esc(r.blocker):'None reported'}</p></section>
+ <section><h3>Plan for the next day</h3><p>${esc(r.plan)}</p></section>
+ ${r.amend.length?`<section><h3>Amendments</h3><ul class="tl">${r.amend.map(a=>`<li><p>${esc(a.reason)}</p><p class="meta">Amended at ${hhmm(a.time)} · original hours ${a.prevHours} h</p></li>`).join('')}</ul></section>`:''}</div>`;
+}}
+function taskOptions(selv){
+ const u=me(),mine=S.tasks.filter(t=>(t.owner===u||t.contrib.includes(u))&&isOpen(t)&&t.status!=='On hold');
+ const ps=[...new Set(mine.map(t=>t.p))];
+ return opt('','Choose a task',selv)+ps.map(p=>`<optgroup label="${esc(short(p)+' · '+P(p).client)}">${mine.filter(t=>t.p===p).map(t=>opt(t.id,`${t.id} · ${t.title}`,selv)).join('')}</optgroup>`).join('')+`<optgroup label="Office work">${Object.entries(INTERNAL).map(([k,v])=>opt(k,v,selv)).join('')}</optgroup>`;
+}
+let rowSeq=0;
+function repRow(e){
+ const k=++rowSeq,t=T(e.task);
+ return`<fieldset class="entry" data-row="${k}"><legend class="vh">Task entry</legend><div class="frow rep">${fld('task-'+k,'Task',sel('task-'+k,taskOptions(e.task||''),'data-chg="rep-task"'),{req:true})}${fld('hours-'+k,'Hours',inp('hours-'+k,`type="number" min="0.5" max="12" step="0.5" inputmode="decimal" value="${e.hours||''}" data-chg="rep-total"`),{req:true})}${fld('prog-'+k,'Progress now',inp('prog-'+k,`type="number" min="0" max="100" step="5" inputmode="numeric" value="${e.prog??''}" placeholder="%" ${e.task&&!t?'disabled':''}`),{hint:t?`Was ${t.prog}%`:e.task?'Not tracked':''})}</div>${fld('work-'+k,'Work done',ta('work-'+k,e.work||'','rows="2" placeholder="What did you complete? Mention drawing numbers, grids or frames."'),{req:true})}<div class="row-x"><button type="button" class="btn ghost s dan" data-act="rep-del" data-row="${k}">Remove this task</button></div></fieldset>`;
+}
+function myReport(){
+ const u=me(),rep=repOf(u,TODAY),amend=S.ui.repEdit&&rep;
+ let main;
+ if(rep&&!amend){
+  const h=rep.entries.reduce((s,e)=>s+e.hours,0);
+  main=`<section class="pn"><div class="pn-h"><div><h2>Report for ${fmtLong(TODAY)}</h2><p>${h} h across ${plural(rep.entries.length,'task')}</p></div><button class="btn" data-act="rep-amend">Amend report</button></div><div class="pn-b" style="display:grid;gap:16px"><div class="alert ok" role="status">${icon('check')}<div><b>Submitted at ${hhmm(rep.time)}${rep.late?' (after the deadline)':''}</b>${rep.amend.length?`Amended ${plural(rep.amend.length,'time')}. The original version is kept in the history.`:'Your project manager can see it now. Progress on your tasks has been updated.'}</div></div>
+  ${table([{h:'Task'},{h:'Hours'},{h:'Progress'},{h:'Work done'}],rep.entries.map(e=>`<tr>${td('Task',T(e.task)?`<button class="lnk" data-act="open-task" data-id="${e.task}">${esc(T(e.task).title)}</button><span class="sub code">${e.task}</span>`:esc(INTERNAL[e.task]),'wrapc')}${td('Hours',`<span class="num">${e.hours}</span>`)}${td('Progress',e.prog!=null?`<span class="num">${e.prog}%</span>`:'—')}${td('Work done',esc(e.work),'wrapc')}</tr>`),'stack')}
+  <dl class="kv"><dt>Blockers</dt><dd>${rep.blocker?esc(rep.blocker):'None'}</dd><dt>Tomorrow</dt><dd>${esc(rep.plan)}</dd></dl></div></section>`;
+ }else{
+  const ents=amend?rep.entries:[{}];
+  const late=nowMin()>DUE_MIN;
+  main=`<form class="pn" data-form="report" novalidate${amend?' data-amend="1"':''}><div class="pn-h"><div><h2>${amend?'Amend report':'Report'} for ${fmtLong(TODAY)}</h2><p>${amend?'Correct hours or details. The original stays in the history.':late?`The ${hhmm(DUE_MIN)} deadline has passed. You can still submit; it will be marked late.`:`Due by ${hhmm(DUE_MIN)}`}</p></div><p class="num" id="rep-total" aria-live="polite" style="font-weight:600">Total ${ents.reduce((s,e)=>s+(+e.hours||0),0)} h</p></div><div class="pn-b form">
+   <div id="rep-rows" class="form" style="gap:12px">${ents.map(repRow).join('')}</div>
+   <div><button type="button" class="btn s" data-act="rep-add">${icon('plus',16)}Add another task</button></div>
+   <div class="frow b21">${fld('blocker','Blockers or information awaited',ta('blocker',amend?rep.blocker:'','rows="2" placeholder="Leave empty if nothing is blocking you"'))}${fld('on','Waiting on',sel('on',opt('','Choose who','')+['Client','Architect','Checker','Team member','Vendor'].map(x=>opt(x,x,amend?(S.blockers.find(b=>b.emp===u&&b.date===TODAY)?.on||''):'')).join('')),{hint:'Needed when you report a blocker.'})}</div>
+   ${fld('plan','Plan for the next working day',ta('plan',amend?rep.plan:'','rows="2" placeholder="What will you work on next?"'),{req:true})}
+   ${amend?fld('reason','Reason for amendment',inp('reason','placeholder="For example: forgot 2 h on TSK-102"'),{req:true}):''}
+   <div class="acts">${amend?`<button type="button" class="btn" data-act="rep-cancel">Cancel</button>`:''}<button class="btn pri" type="submit">${amend?'Save amendment':'Submit report'}</button></div>
+  </div></form>`;
+ }
+ const days=[];let d=prevWork(TODAY);while(days.length<6){days.push(d);d=prevWork(d)}
+ const recent=table([{h:'Date'},{h:'Status'},{h:'Hours'},{h:'Tasks'}],days.map(day=>{const r=repOf(u,day),l=onLeave(u,day);return`<tr${r?` data-act="open-report" data-id="${r.id}"`:''}>${td('Date',r?`<button class="lnk num" data-act="open-report" data-id="${r.id}">${fmtW(day)}</button>`:`<span class="num">${fmtW(day)}</span>`)}${td('Status',l?bd('ne','On leave'):r?(r.late?bd('wa','Late','clock'):bd('ok','On time','check')):bd('ba','Missing','alert'))}${td('Hours',r?`<span class="num">${r.entries.reduce((s,e)=>s+e.hours,0)}</span>`:'—')}${td('Tasks',r?`<span class="num">${r.entries.length}</span>`:'—')}</tr>`}));
+ return`<div class="grid2"><div>${main}</div><div><section class="pn"><div class="pn-h"><div><h2>Your recent reports</h2><p>Last 6 working days</p></div></div>${recent}</section></div></div>`;
+}
+
+/* ---------- employees ---------- */
+function empComp(e,n=10){let d=prevWork(TODAY),exp=0,on=0,late=0,miss=0;for(let i=0;i<n;i++){if(!onLeave(e,d)){exp++;const r=repOf(e,d);if(!r)miss++;else if(r.late)late++;else on++}d=prevWork(d)}return{exp,on,late,miss}}
+ROUTES.employees=()=>{
+ S.body=empBody;
+ return ph('Employees',`${EMP.length} people · ${EMP.filter(e=>e.grp==='Engineering').length} engineers, ${EMP.filter(e=>e.grp==='Drafting').length} draughtsmen, ${EMP.filter(e=>e.grp==='Administration').length} administrator`)+
+ `<div class="pn"><div class="fbar"><div class="srch">${icon('search',16)}<input class="inp" type="search" id="f-eq" placeholder="Search name or skill" aria-label="Search employees" data-f="eq" value="${esc(S.ui.eq)}"></div><select class="inp" id="f-eg" aria-label="Team" data-f="eg">${opt('','All teams',S.ui.eg)}${['Engineering','Drafting','Administration'].map(g=>opt(g,g,S.ui.eg)).join('')}</select><span class="mu sm" style="margin-left:auto">Load compares open work due this week with ${CAP} h</span></div><div id="pg-body">${empBody()}</div></div>`;
+};
+function empBody(){
+ const q=(S.ui.eq||'').toLowerCase(),list=EMP.filter(e=>(!S.ui.eg||e.grp===S.ui.eg)&&(!q||[e.name,e.des,...e.skills].join(' ').toLowerCase().includes(q)));
+ if(!list.length)return empty('Nobody matches','Try another name, skill or team.',`<button class="btn" data-act="clear-f" data-keys="eq,eg">Clear filters</button>`);
+ return table([{h:'Employee'},{h:'Skills'},{h:'Today'},{h:'Open tasks'},{h:'Load this week'},{h:'Reports, last 10 days'}],list.map(e=>{const a=S.att[e.id],l=e.tech?load(e.id):null,c=e.tech?empComp(e.id):null,ot=S.tasks.filter(t=>t.owner===e.id&&isOpen(t));return`<tr data-act="open-emp" data-id="${e.id}">${td('Employee',`<button class="lnk" data-act="open-emp" data-id="${e.id}">${person(e.id,e.des)}</button>`,'wrapc')}${td('Skills',`<span class="chips">${e.skills.slice(0,2).map(s=>`<span class="chip">${esc(s)}</span>`).join('')}${e.skills.length>2?`<span class="chip">+${e.skills.length-2}</span>`:''}</span>`)}${td('Today',bd(a.st==='On leave'?'ne':a.st==='Site visit'?'in':'ok',a.st))}${td('Open tasks',e.tech?`<span class="num">${ot.length}</span>${ot.filter(isOverdue).length?`<span class="sub late">${ot.filter(isOverdue).length} overdue</span>`:''}`:'—')}${td('Load this week',l?pbar(l.pct,l.pct>100?'ba':l.pct>85?'wa':''):'—')}${td('Reports, last 10 days',c?`<span class="num">${c.on} of ${c.exp} on time</span>${c.late||c.miss?`<span class="sub">${[c.late?c.late+' late':'',c.miss?c.miss+' missing':''].filter(Boolean).join(', ')}</span>`:''}`:'—')}</tr>`}));
+}
+function empDrawer(id){return()=>{
+ const e=who(id),a=S.att[id],l=e.tech?load(id):null,c=e.tech?empComp(id):null,ot=S.tasks.filter(t=>t.owner===id&&isOpen(t)).sort((x,y)=>x.due.localeCompare(y.due));
+ const days=[];let d=TODAY;if(!isWork(d))d=prevWork(d);while(days.length<6){days.unshift(d);d=prevWork(d)}
+ const hrs=days.map(day=>{const r=repOf(id,day);return{day,h:r?r.entries.reduce((s,x)=>s+x.hours,0):0,l:onLeave(id,day),r}});
+ const lv=S.leaves.filter(x=>x.emp===id&&x.to>=TODAY);
+ return dwHead(e.name,esc(e.des),`<div style="margin-bottom:8px"><span class="av l" aria-hidden="true">${ini(id)}</span></div>`)+
+ `<div class="dw-b"><dl class="kv"><dt>Team</dt><dd>${esc(e.grp)}</dd><dt>Reports to</dt><dd>${esc(nm(e.mgr))}</dd><dt>Joined</dt><dd class="num">${fmtY(e.joined)}</dd><dt>Today</dt><dd>${esc(a.st)}${a.in?` · in at ${hhmm(+a.in.slice(0,2)*60+ +a.in.slice(3))}`:''}${a.note?' · '+esc(a.note):''}</dd></dl>
+ <section><h3>Skills</h3><div class="chips">${e.skills.map(s=>`<span class="chip">${esc(s)}</span>`).join('')}</div></section>
+ ${e.tech?`<section><h3>Workload</h3><div>${pbar(l.pct,l.pct>100?'ba':l.pct>85?'wa':'')}<p class="meta" style="margin-top:4px">${l.h} h of open work due this week against ${CAP} h${l.pct>100?'. Over-allocated: move a task or extend a date.':''}</p></div>${ot.length?`<ul class="ls" style="border:1px solid var(--ln2);border-radius:6px">${ot.map(t=>`<li style="padding:9px 12px;align-items:center"><div class="grow"><button class="lnk" data-act="open-task" data-id="${t.id}">${esc(t.title)}</button><p class="meta">${t.id} · ${esc(P(t.p).client)} · due <span class="${isOverdue(t)?'late':''}">${fmt(t.due)}</span></p></div>${tBadge(t)}</li>`).join('')}</ul>`:'<p class="mu">No open tasks.</p>'}</section>
+ <section><h3>Hours reported</h3><div style="display:grid;gap:7px">${hrs.map(x=>`<div style="display:grid;grid-template-columns:92px minmax(0,1fr) 54px;gap:10px;align-items:center" title="${x.h} h on ${fmtW(x.day)}"><span class="num sm">${fmtW(x.day)}</span><span style="height:12px;background:var(--nes);border-radius:3px;overflow:hidden"><span style="display:block;height:100%;width:${Math.min(100,x.h/10*100)}%;background:var(--ac)"></span></span><span class="num sm" style="text-align:right">${x.l?'Leave':x.r?x.h+' h':x.day===TODAY?'—':'Missing'}</span></div>`).join('')}</div><p class="meta">Daily reports, last 10 working days: ${c.on} on time, ${c.late} late, ${c.miss} missing.</p></section>`:''}
+ <section><h3>Leave</h3>${lv.length?lv.map(x=>`<p>${esc(x.type)} · <span class="num">${fmt(x.from)}${x.to!==x.from?' – '+fmt(x.to):''}</span> · ${esc(x.status)}</p>`).join(''):'<p class="mu">No upcoming leave.</p>'}</section></div>`;
+}}
+
+/* ---------- drawings ---------- */
+const DGROUP=[['all','All'],['Draft','Draft'],['In review','In review'],['Rework','Rework'],['Approved','Approved'],['Issued','Issued']];
+ROUTES.drawings=()=>{
+ S.body=dwgBody;
+ return ph('Drawing register','Every drawing with its revision history. Approved revisions are locked; any change needs a new revision.',can('upload')?`<button class="btn pri" data-act="dwg-new">${icon('upload')}Upload drawing</button>`:'')+
+ `<div class="pn"><div class="fbar"><div class="srch">${icon('search',16)}<input class="inp" type="search" id="f-dq" placeholder="Search number or title" aria-label="Search drawings" data-f="dq" value="${esc(S.ui.dq)}"></div><select class="inp" id="f-dp" aria-label="Project" data-f="dp">${opt('','All projects',S.ui.dp)}${S.projects.map(p=>opt(p.id,`${short(p.id)} · ${p.client}`,S.ui.dp)).join('')}</select></div><div id="pg-body">${dwgBody()}</div></div>`;
+};
+function dwgBody(){
+ const q=(S.ui.dq||'').toLowerCase(),base=S.dwg.filter(d=>(!S.ui.dp||d.p===S.ui.dp)&&(!q||[d.no,d.title].join(' ').toLowerCase().includes(q)));
+ const g=S.ui.dst||'all',list=base.filter(d=>g==='all'||d.status===g).sort((a,b)=>b.date.localeCompare(a.date));
+ return`<div class="seg" role="group" aria-label="Filter by status">${DGROUP.map(([k,l])=>`<button aria-pressed="${g===k}" data-act="dst" data-v="${k}">${l}<span class="c">${base.filter(d=>k==='all'||d.status===k).length}</span></button>`).join('')}</div><div style="border-top:1px solid var(--ln)">${dwgTable(list,{emptyT:'No drawings match',emptyS:'Try another status or clear the search.',emptyBtn:S.ui.dq||S.ui.dp?`<button class="btn" data-act="clear-f" data-keys="dq,dp">Clear filters</button>`:''})}</div>`;
+}
+function sheet(d){
+ const W=480,H=330,ink='currentColor';let b='';
+ if(d.s===9){for(let i=0;i<9;i++)b+=`<rect x="70" y="${78+i*20}" width="${i===0?120:i%3===2?190:260}" height="5" rx="2" fill="${ink}" opacity=".22"/>`;b+=`<rect x="70" y="40" width="80" height="16" rx="2" fill="${ink}" opacity=".35"/><path d="M70 270q20-18 40 0t40-4" stroke="${ink}" fill="none" stroke-width="1.6" opacity=".6"/>`}
+ else if([2,3].includes(d.s)){const xs=[60,100,140,180,220,260,300],ys=[70,120,170,220];xs.forEach((x,i)=>{b+=`<line x1="${x}" y1="52" x2="${x}" y2="238" stroke="${ink}" stroke-dasharray="6 3 1 3" opacity=".35"/><text x="${x}" y="46" text-anchor="middle">${i+1}</text>`});ys.forEach((y,i)=>{b+=`<line x1="44" y1="${y}" x2="316" y2="${y}" stroke="${ink}" stroke-dasharray="6 3 1 3" opacity=".35"/><text x="36" y="${y+4}" text-anchor="middle">${'ABCD'[i]}</text>`;xs.forEach(x=>{b+=`<rect x="${x-9}" y="${y-9}" width="18" height="18" fill="none" stroke="${ink}" stroke-width="1.3"/><rect x="${x-3}" y="${y-3}" width="6" height="6" fill="${ink}"/>`})});if(d.s===3)ys.forEach(y=>{b+=`<line x1="60" y1="${y}" x2="300" y2="${y}" stroke="${ink}" stroke-width="3" opacity=".5"/>`})}
+ else{const g=236,e=118,r=70;b+=`<line x1="30" y1="${g}" x2="340" y2="${g}" stroke="${ink}" stroke-width="1.2"/><path d="M60 ${g}V${e}L185 ${r}L310 ${e}V${g}" fill="none" stroke="${ink}" stroke-width="3"/><path d="M60 ${e}l22 -9v22zM310 ${e}l-22 -9v22z" fill="${ink}" opacity=".7"/>`;
+  if(d.s>=6){for(let i=1;i<9;i++){const x=60+i*15.6;b+=`<rect x="${x-2}" y="${e-(e-r)*i/8-6}" width="4" height="6" fill="${ink}"/><rect x="${370-x-2}" y="${e-(e-r)*i/8-6}" width="4" height="6" fill="${ink}"/>`}}
+  if(d.s===6)b+=`<path d="M60 ${e+10}L100 ${g}M100 ${e+10}L60 ${g}M270 ${e+10}L310 ${g}M310 ${e+10}L270 ${g}" stroke="${ink}" opacity=".45"/>`;
+  if(d.s===8)b+=`<path d="M56 ${e-4}L185 ${r-8}L314 ${e-4}" fill="none" stroke="${ink}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  b+=`<line x1="60" y1="${g+22}" x2="310" y2="${g+22}" stroke="${ink}" opacity=".5"/><path d="M60 ${g+16}v12M310 ${g+16}v12" stroke="${ink}" opacity=".5"/><text x="185" y="${g+18}" text-anchor="middle">${d.p==='PRJ-26-035'?'30000':d.p==='PRJ-26-036'?'36000':'24000'}</text>`}
+ const tb=`<rect x="${W-190}" y="${H-86}" width="176" height="72" fill="none" stroke="${ink}" stroke-width="1.2"/><line x1="${W-190}" y1="${H-62}" x2="${W-14}" y2="${H-62}" stroke="${ink}"/><line x1="${W-190}" y1="${H-38}" x2="${W-14}" y2="${H-38}" stroke="${ink}"/><line x1="${W-70}" y1="${H-38}" x2="${W-70}" y2="${H-14}" stroke="${ink}"/><text x="${W-182}" y="${H-69}" font-weight="600">${esc(d.no)}</text><text x="${W-182}" y="${H-45}">${esc(d.title.length>25?d.title.slice(0,24)+'…':d.title)}</text><text x="${W-182}" y="${H-21}">${esc(fmt(d.date))}</text><text x="${W-62}" y="${H-21}" font-weight="600">REV ${d.rev}</text>`;
+ return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Schematic sheet preview of ${esc(d.no)} revision ${d.rev}" style="width:100%;height:auto;display:block;color:var(--ink);font:12px var(--f);fill:var(--ink)"><rect x="1" y="1" width="${W-2}" height="${H-2}" fill="var(--pn)" stroke="${ink}" opacity=".9"/><rect x="12" y="12" width="${W-24}" height="${H-24}" fill="none" stroke="${ink}" stroke-width="1.4"/>${b}${tb}</svg>`;
+}
+function dwgDrawer(no){return()=>{
+ const d=DWG(no);if(!d)return dwHead('Drawing not found','')+`<div class="dw-b">${empty('This drawing no longer exists','')}</div>`;
+ const p=P(d.p),locked=['Approved','Issued'].includes(d.status),own=d.by===me()||can('assign');
+ let f='';
+ if(can('upload')&&own&&d.status==='Draft')f=`<button class="btn" data-act="dwg-up" data-id="${no}" data-mode="replace">${icon('upload',16)}Replace file</button><button class="btn pri" data-act="dwg-submit" data-id="${no}">Submit for review</button>`;
+ if(can('upload')&&own&&d.status==='Rework')f=`<button class="btn pri" data-act="dwg-up" data-id="${no}" data-mode="rev">${icon('upload',16)}Upload revision R${d.rev+1}</button>`;
+ if(d.status==='In review'&&can('review')&&(d.chk===me()||S.role==='owner'))f=`<button class="btn pri" data-act="go" data-h="approvals" data-set="appr=${no}">Review now</button>`;
+ if(locked&&can('upload')&&own)f=`<button class="btn" data-act="dwg-up" data-id="${no}" data-mode="rev">Start revision R${d.rev+1}</button>`;
+ if(d.status==='Approved'&&can('issue'))f+=`<button class="btn pri" data-act="dwg-issue" data-id="${no}">${icon('send',16)}Mark as issued</button>`;
+ return dwHead(d.title,`${esc(p.client)} · Stage ${d.s}, ${esc(sname(d.s))}`,`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><span class="code">${d.no} · R${d.rev}</span>${dBadge(d)}</div>`)+
+ `<div class="dw-b">${locked?`<div class="alert in">${icon('lock')}<div><b>R${d.rev} is ${d.status.toLowerCase()} and locked</b>Nobody can overwrite it. Changes need a new revision, and R${d.rev} stays in the history.</div></div>`:''}
+ ${d.status==='Rework'?`<div class="alert ba">${icon('alert')}<div><b>Returned for rework by ${esc(nm(d.hist.at(-1).rby))}</b>${esc(d.hist.at(-1).comment)}</div></div>`:''}
+ <div style="border:1px solid var(--ln2);border-radius:6px;padding:8px;background:var(--pn2)">${sheet(d)}</div>
+ <dl class="kv"><dt>Project</dt><dd><button class="lnk" data-act="open-project" data-id="${p.id}">${esc(p.client)}</button> <span class="code">${p.id}</span></dd><dt>File</dt><dd><span class="code" style="color:var(--ink)">${esc(d.file)}</span></dd><dt>Prepared by</dt><dd>${esc(nm(d.by))}</dd><dt>Checker</dt><dd>${esc(nm(d.chk))}</dd><dt>Updated</dt><dd class="num">${fmtY(d.date)}</dd>${d.issue?`<dt>Issued</dt><dd>${fmtY(d.issue.date)} to ${esc(d.issue.to)}<br><span class="code">${esc(d.issue.tr)}</span></dd>`:''}</dl>
+ <section><h3>Revision history</h3><ul class="tl">${[...d.hist].reverse().map(h=>`<li class="${h.result==='Approved'?'ok':h.result==='Rework'?'ba':h.rev===d.rev&&d.status==='In review'?'wa':''}"><p><b>R${h.rev}</b> · ${esc(h.note)}</p><p class="meta">${esc(nm(h.by))} · ${fmtY(h.date)} · <span class="code">${esc(h.file)}</span></p>${h.result?`<div class="cmt"><p class="meta">${h.result==='Approved'?'Approved':'Returned for rework'} by ${esc(nm(h.rby))} · ${fmt(h.rdate)}</p>${h.comment?`<p>${esc(h.comment)}</p>`:''}</div>`:h.rev===d.rev&&d.status==='In review'?`<p class="meta">Waiting for ${esc(nm(d.chk))}</p>`:''}</li>`).join('')}</ul></section></div>${f?`<div class="dw-f">${f}</div>`:''}`;
+}}
+function dwgUploadModal(no,mode){
+ const d=no?DWG(no):null,isNew=!d;
+ const nextNo=pid=>{const k=pid.slice(-3),used=S.dwg.filter(x=>x.no.startsWith(k+'-S-')).map(x=>+x.no.slice(-3));return`${k}-S-${(used.length?Math.max(...used):100)+1}`};
+ dwgUploadModal.next=nextNo;
+ const p0=S.projects.find(p=>p.status==='Active').id;
+ openModal(`<form data-form="dwg-upload" data-id="${no||''}" data-mode="${isNew?'new':mode}" novalidate style="display:contents">${mdHead(isNew?'Upload drawing':mode==='replace'?`Replace file for ${d.no} R${d.rev}`:`New revision R${d.rev+1} of ${d.no}`,isNew?'Creates revision R0 in the register.':mode==='replace'?'R'+d.rev+' has not been submitted yet, so the file can be replaced.':`R${d.rev} stays in the history unchanged.`)}<div class="dw-b"><div class="form">
+ ${isNew?`<div class="frow">${fld('proj','Project',sel('proj',projOpts(p0),'data-chg="dw-proj"'),{req:true})}${fld('stage','Workflow stage',sel('stage',STG.map(s=>opt(s.n,`${s.n}. ${s.name}`,5)).join('')),{req:true})}</div><div class="frow">${fld('no','Drawing number',inp('no',`value="${nextNo(p0)}" autocomplete="off" spellcheck="false"`),{req:true,hint:'Format 031-S-305: job, discipline, sheet.'})}${fld('chk','Checker',sel('chk',opt('E02','Priya Joshi',`E02`)+opt('U0','Rajesh Kulkarni','')+opt('E05','Amit Shinde','')),{req:true})}</div>${fld('title','Drawing title',inp('title','placeholder="For example: Main frame details, frames 7–11" autocomplete="off"'),{req:true})}`:''}
+ ${fld('file','Drawing file',`<input class="inp" type="file" id="f-file" name="file" accept=".pdf,.dwg,.dxf" style="padding:6px 8px;height:auto">`,{req:true,hint:'PDF, DWG or DXF up to 50 MB. In this demo only the file name is kept.'})}
+ ${fld('note',isNew?'Description of this issue':'What changed',ta('note','',`rows="2" placeholder="${isNew?'For example: first issue for checking':'For example: brace sizes added on section B-B'}"`),{req:true})}
+ ${mode!=='replace'?`<label class="chk"><input type="checkbox" name="submit" checked>Submit for review straight away</label>`:''}
+ </div></div><div class="dw-f"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn pri" type="submit">${icon('upload',16)}Upload</button></div></form>`);
+}
+
+/* ---------- approvals ---------- */
+ROUTES.approvals=()=>{
+ const rv=can('review'),q=(rv?reviewQueue():S.dwg.filter(d=>d.status==='In review')).sort((a,b)=>a.date.localeCompare(b.date));
+ let cur=q.find(d=>d.no===S.ui.appr)||q[0];
+ const recent=[];S.dwg.forEach(d=>d.hist.forEach(h=>{if(h.result&&h.rdate&&diff(h.rdate,TODAY)>=-14)recent.push({d,h})}));
+ recent.sort((a,b)=>b.h.rdate.localeCompare(a.h.rdate));recent.splice(8);
+ const queue=q.length?`<ul class="ls">${q.map(d=>`<li style="padding:0"><button class="qi" aria-pressed="${cur&&d.no===cur.no}" data-act="appr" data-v="${d.no}"><span class="code" style="color:var(--ink)">${d.no} · R${d.rev}</span><span>${esc(d.title)}</span><span class="meta">${esc(nm(d.by))} · ${esc(P(d.p).client)}</span><span class="meta ${-diff(d.date,TODAY)>=3?'late':''}">Waiting ${plural(-diff(d.date,TODAY),'day')}</span></button></li>`).join('')}</ul>`:empty('No drawings are waiting','Submitted drawings appear here for checking.',`<a class="btn" href="#drawings">Open the drawing register</a>`);
+ let panel='';
+ if(cur){
+  const p=P(cur.p),prev=cur.hist.filter(h=>h.rev<cur.rev&&h.comment);
+  panel=`<section class="pn"><div class="pn-h"><div><p class="code" style="color:var(--ink)">${cur.no} · R${cur.rev}</p><h2 style="font-size:18px;margin-top:2px">${esc(cur.title)}</h2><p>${esc(p.client)} · Stage ${cur.s}, ${esc(sname(cur.s))}</p></div><button class="btn s" data-act="open-dwg" data-id="${cur.no}">Full history</button></div><div class="pn-b" style="display:grid;gap:18px">
+  <div class="ap-grid"><div style="border:1px solid var(--ln2);border-radius:6px;padding:8px;background:var(--pn2)">${sheet(cur)}<p class="meta" style="margin-top:6px">Schematic preview. The real file opens from drawing storage once it is connected.</p></div>
+  <dl class="kv" style="align-content:start"><dt>Prepared by</dt><dd>${esc(nm(cur.by))}</dd><dt>Submitted</dt><dd class="num">${fmtY(cur.date)}</dd><dt>File</dt><dd><span class="code" style="color:var(--ink);white-space:normal;overflow-wrap:anywhere">${esc(cur.file)}</span></dd><dt>Change</dt><dd>${esc(cur.hist.at(-1).note)}</dd><dt>Checker</dt><dd>${esc(nm(cur.chk))}</dd></dl></div>
+  ${prev.length?`<div><h3 style="margin-bottom:8px">Earlier comments</h3>${prev.map(h=>`<div class="cmt"><p class="meta">R${h.rev} · ${esc(nm(h.rby))} · ${fmt(h.rdate)}</p><p>${esc(h.comment)}</p></div>`).join('')}</div>`:''}
+  ${rv?`<form data-form="decision" data-id="${cur.no}" class="form" novalidate style="border-top:1px solid var(--ln2);padding-top:16px"><div class="fld" data-for="dec"><span class="lbl" id="lbl-dec">Decision<span class="req" aria-hidden="true">*</span></span><div class="radio" role="radiogroup" aria-labelledby="lbl-dec"><label><input type="radio" name="dec" value="Approved">${icon('check',16)}Approve</label><label><input type="radio" name="dec" value="Rework">${icon('alert',16)}Return for rework</label></div></div>${fld('comment','Comments',ta('comment','','rows="3" placeholder="Mark-up notes for the preparer. Required when returning for rework."'))}<div><button class="btn pri" type="submit">Record decision</button></div></form>`:`<div class="alert in">${icon('lock')}<div><b>Checking is done by the assigned checker</b>${esc(nm(cur.chk))} will record the decision. You can follow it here.</div></div>`}
+  </div></section>`;
+ }
+ return ph('Approvals',rv?(S.role==='owner'?'Every drawing waiting for a check, oldest first.':'Drawings sent to you for checking, oldest first.'):'Drawings waiting for a check, oldest first.')+
+ `<div class="ap"><section class="pn"><div class="pn-h"><div><h2>Review queue</h2><p>${plural(q.length,'drawing')}</p></div></div>${queue}</section><div>${panel||`<section class="pn">${empty('Nothing to review','When a drawing is submitted for checking it opens here.')}</section>`}</div></div>
+ <div class="gap"></div><section class="pn"><div class="pn-h"><div><h2>Recent decisions</h2><p>Latest 8 in the last 14 days</p></div></div>${recent.length?table([{h:'Drawing'},{h:'Decision'},{h:'Checker'},{h:'Date'},{h:'Comment'}],recent.map(({d,h})=>`<tr data-act="open-dwg" data-id="${d.no}">${td('Drawing',`<button class="lnk code" style="color:var(--ink)" data-act="open-dwg" data-id="${d.no}">${d.no} · R${h.rev}</button><span class="sub">${esc(d.title)}</span>`,'wrapc')}${td('Decision',h.result==='Approved'?bd('ok','Approved','check'):bd('ba','Rework','alert'))}${td('Checker',esc(nm(h.rby)))}${td('Date',`<span class="num">${fmt(h.rdate)}</span>`)}${td('Comment',h.comment?esc(h.comment):'—','wrapc')}</tr>`)):empty('No decisions yet','')}</section>`;
+};
+
+/* ---------- MIS ---------- */
+const MIS=[['status','Project status'],['ageing','Task ageing'],['hours','Employee hours'],['compliance','Report compliance'],['drawings','Drawing control'],['effort','Effort vs estimate']];
+const usesP=k=>['status','ageing','drawings','effort'].includes(k),usesPer=k=>['hours','compliance'].includes(k);
+ROUTES.mis=()=>{
+ const k=S.ui.mis;S.body=misBody;
+ return ph('MIS reports','Management summaries built from projects, tasks, daily reports and drawings.',`<button class="btn" data-act="copy-csv">${icon('copy')}Copy as CSV</button>`)+
+ `<div class="mis"><nav class="pn mis-nav" aria-label="Reports"><ul class="ls">${MIS.map(([v,l])=>`<li style="padding:0"><button class="qi" aria-pressed="${k===v}" data-act="mis" data-v="${v}">${l}</button></li>`).join('')}</ul></nav><select class="inp mis-sel" aria-label="Report" data-chg="mis-sel">${MIS.map(([v,l])=>opt(v,l,k)).join('')}</select>
+ <section class="pn"><div class="fbar">${usesPer(k)?`<select class="inp" aria-label="Period" data-f="mper">${opt('7','Last 7 days',S.ui.mper)}${opt('14','Last 14 days',S.ui.mper)}${opt('30','Last 30 days',S.ui.mper)}</select>`:''}${usesP(k)?`<select class="inp" aria-label="Project" data-f="mp">${opt('','All projects',S.ui.mp)}${S.projects.map(p=>opt(p.id,`${short(p.id)} · ${p.client}`,S.ui.mp)).join('')}</select>`:''}<span class="mu sm" style="margin-left:auto">Generated ${fmtW(TODAY)}, ${hhmm(nowMin())}</span></div><div id="pg-body" aria-live="polite">${misBody()}</div></section></div>`;
+};
+let misTok=0;
+function misBody(){
+ if(S.ui.misLoad){const tok=++misTok;setTimeout(()=>{if(tok===misTok){S.ui.misLoad=false;refresh()}},380);return`<div class="pn-b" style="display:grid;gap:14px" aria-busy="true"><p class="mu sm">Preparing report…</p><div class="sk" style="width:55%;height:18px"></div>${'<div class="sk"></div>'.repeat(6)}</div>`}
+ const g=MISGEN[S.ui.mis]();S.csv=g.csv;
+ return`<div class="pn-b" style="display:grid;gap:18px"><h2 style="font-size:19px;line-height:1.3;max-width:60ch">${g.title}</h2>${g.chart||''}</div>${g.table}`;
+}
+const bars=(rows,max,fmtV,cls)=>`<div class="bars">${rows.map(r=>`<div class="bar" title="${esc(r.l)}: ${esc(fmtV(r.v))}"><span class="bl">${esc(r.l)}</span><i><b style="width:${max?Math.max(1,r.v/max*100):0}%" class="${r.c||cls||''}"></b></i><span class="num">${esc(fmtV(r.v))}</span></div>`).join('')}</div>`;
+function periodDays(){const n=+S.ui.mper,out=[];let d=prevWork(TODAY);while(diff(d,TODAY)>=-n){out.push(d);d=prevWork(d)}return out}
+const MISGEN={
+ status(){
+  const list=S.projects.filter(p=>!S.ui.mp||p.id===S.ui.mp),act=list.filter(p=>p.status==='Active'),ok=act.filter(p=>health(p)==='ok').length,late=act.filter(p=>health(p)==='late').length,risk=act.filter(p=>health(p)==='risk').length;
+  const rows=list.map(p=>{const fc=forecast(p),tot=diff(p.due,p.start),used=p.status==='Completed'?100:Math.max(0,Math.min(100,Math.round(diff(TODAY,p.start)/tot*100)));return{p,fc,used,pr:prog(p),v:p.status==='Completed'?0:diff(fc,p.due)}});
+  return{title:act.length?`${ok} of ${plural(act.length,'active project')} on track${late||risk?`; ${late} delayed and ${risk} at risk`:''}`:'No active projects in this selection',
+  chart:`<div><div class="legend" style="margin-bottom:10px"><span><span style="display:inline-block;width:18px;height:8px;border-radius:2px;background:var(--ac)"></span>Work complete</span><span><span style="display:inline-block;width:2px;height:14px;background:var(--ink)"></span>Share of schedule used</span><span><span style="display:inline-block;width:18px;height:8px;border-radius:2px;background:var(--wa)"></span>Work trails the schedule by over 10 points</span><span><span style="display:inline-block;width:18px;height:8px;border-radius:2px;background:var(--ba)"></span>Delayed</span></div><div class="bars">${rows.filter(r=>r.p.status!=='Completed').map(r=>`<div class="bar" title="${esc(r.p.client)}: ${r.pr}% complete, ${r.used}% of time used"><span class="bl">${esc(r.p.client)}</span><i style="position:relative"><b style="width:${r.pr}%" class="${health(r.p)==='late'?'ba':r.pr+10<r.used?'wa':''}"></b><s style="position:absolute;top:-3px;bottom:-3px;left:calc(${r.used}% - 1px);width:2px;background:var(--ink)"></s></i><span class="num">${r.pr}% / ${r.used}%</span></div>`).join('')}</div></div>`,
+  table:table([{h:'Project'},{h:'PM'},{h:'Current stage'},{h:'Progress',r:1},{h:'Target'},{h:'Forecast'},{h:'Variance',r:1},{h:'Status'}],rows.map(({p,fc,pr,v})=>`<tr data-act="open-project" data-id="${p.id}">${td('Project',`${esc(p.client)}<span class="sub code">${p.id}</span>`,'wrapc')}${td('PM',esc(nm(p.pm)))}${td('Current stage',esc(stageLabel(p).t))}${td('Progress',`<span class="num">${pr}%</span>`,'r')}${td('Target',`<span class="num">${fmt(p.due)}</span>`)}${td('Forecast',`<span class="num">${p.status==='Completed'?'Closed':fmt(fc)}</span>`)}${td('Variance',`<span class="num ${v>0?'late':''}">${v>0?'+'+v+' d':'—'}</span>`,'r')}${td('Status',hBadge(p))}</tr>`)),
+  csv:[['Project','Client','PM','Stage','Progress %','Target','Forecast','Variance days','Status'],...rows.map(({p,fc,pr,v})=>[p.id,p.client,nm(p.pm),stageLabel(p).t,pr,p.due,p.status==='Completed'?'':fc,v,HST[health(p)][1]])]};
+ },
+ ageing(){
+  const open=S.tasks.filter(t=>isOpen(t)&&(!S.ui.mp||t.p===S.ui.mp)),age=t=>Math.max(0,-diff(t.start,TODAY));
+  const B=[['Not started yet',t=>diff(t.start,TODAY)>0],['0–3 days',t=>diff(t.start,TODAY)<=0&&age(t)<=3],['4–7 days',t=>age(t)>=4&&age(t)<=7],['8–14 days',t=>age(t)>=8&&age(t)<=14],['15+ days',t=>age(t)>=15]];
+  const rows=B.map(([l,f])=>({l,v:open.filter(f).length})),od=open.filter(isOverdue),max=Math.max(...rows.map(r=>r.v),1),oldest=open.filter(t=>diff(t.start,TODAY)<=0).sort((a,b)=>a.start.localeCompare(b.start));
+  const tl=[...od,...oldest.filter(t=>!isOverdue(t))].slice(0,10);
+  return{title:`${od.length} of ${plural(open.length,'open task')} ${od.length===1?'is':'are'} overdue${oldest[0]?`; the oldest started ${plural(age(oldest[0]),'day')} ago`:''}`,
+  chart:`<div><p class="mu sm" style="margin-bottom:10px">Open tasks by time since start</p>${bars(rows,max,v=>plural(v,'task'))}</div>`,
+  table:taskTable(tl,{emptyT:'No open tasks',emptyS:''}),
+  csv:[['Task','Title','Project','Owner','Start','Due','Age days','Status','Overdue'],...open.map(t=>[t.id,t.title,t.p,nm(t.owner),t.start,t.due,age(t),t.status,isOverdue(t)?'Yes':'No'])]};
+ },
+ hours(){
+  const days=periodDays(),rows=TECH.map(e=>{const rs=days.map(d=>repOf(e.id,d)).filter(Boolean),h=rs.reduce((a,r)=>a+r.entries.reduce((s,x)=>s+x.hours,0),0),byP={};rs.forEach(r=>r.entries.forEach(x=>{const k=T(x.task)?T(x.task).p:'Office';byP[k]=(byP[k]||0)+x.hours}));const top=Object.entries(byP).sort((a,b)=>b[1]-a[1])[0];return{e,n:rs.length,h,top}}).sort((a,b)=>b.h-a.h);
+  const tot=rows.reduce((a,r)=>a+r.h,0),max=Math.max(...rows.map(r=>r.h),1);
+  return{title:`The team logged ${tot} h over ${plural(days.length,'working day')}; ${esc(rows[0].e.name)} logged the most at ${rows[0].h} h`,
+  chart:bars(rows.map(r=>({l:r.e.name,v:r.h})),max,v=>v+' h'),
+  table:table([{h:'Employee'},{h:'Days reported',r:1},{h:'Hours',r:1},{h:'Average per day',r:1},{h:'Most time on'}],rows.map(r=>`<tr data-act="open-emp" data-id="${r.e.id}">${td('Employee',person(r.e.id,r.e.des))}${td('Days reported',`<span class="num">${r.n} of ${days.length}</span>`,'r')}${td('Hours',`<span class="num">${r.h}</span>`,'r')}${td('Average per day',`<span class="num">${r.n?(r.h/r.n).toFixed(1):'—'}</span>`,'r')}${td('Most time on',r.top?`${r.top[0]==='Office'?'Office work':esc(P(r.top[0]).client)} <span class="mu">(${r.top[1]} h)</span>`:'—')}</tr>`)),
+  csv:[['Employee','Days reported','Working days','Hours','Average per day'],...rows.map(r=>[r.e.name,r.n,days.length,r.h,r.n?(r.h/r.n).toFixed(1):''])]};
+ },
+ compliance(){
+  const days=periodDays(),rows=TECH.map(e=>{let exp=0,on=0,late=0,miss=0;days.forEach(d=>{if(onLeave(e.id,d))return;exp++;const r=repOf(e.id,d);if(!r)miss++;else if(r.late)late++;else on++});return{e,exp,on,late,miss,pct:exp?Math.round(on/exp*100):100}}).sort((a,b)=>a.pct-b.pct);
+  const E=rows.reduce((a,r)=>a+r.exp,0),O=rows.reduce((a,r)=>a+r.on,0);
+  return{title:`${Math.round(O/E*100)}% of expected daily reports arrived on time over the last ${plural(days.length,'working day')}`,
+  chart:bars(rows.map(r=>({l:r.e.name,v:r.pct,c:r.pct<80?'ba':r.pct<95?'wa':'ok'})),100,v=>v+'%'),
+  table:table([{h:'Employee'},{h:'Expected',r:1},{h:'On time',r:1},{h:'Late',r:1},{h:'Missing',r:1},{h:'On time %',r:1}],rows.map(r=>`<tr data-act="open-emp" data-id="${r.e.id}">${td('Employee',person(r.e.id,r.e.des))}${td('Expected',`<span class="num">${r.exp}</span>`,'r')}${td('On time',`<span class="num">${r.on}</span>`,'r')}${td('Late',`<span class="num">${r.late}</span>`,'r')}${td('Missing',`<span class="num ${r.miss?'late':''}">${r.miss}</span>`,'r')}${td('On time %',`<span class="num">${r.pct}%</span>`,'r')}</tr>`)),
+  csv:[['Employee','Expected','On time','Late','Missing','On time %'],...rows.map(r=>[r.e.name,r.exp,r.on,r.late,r.miss,r.pct])]};
+ },
+ drawings(){
+  const list=S.dwg.filter(d=>!S.ui.mp||d.p===S.ui.mp),st=['Draft','In review','Rework','Approved','Issued'].map(s=>({l:s,v:list.filter(d=>d.status===s).length}));
+  const checked=[];list.forEach(d=>d.hist.forEach(h=>{if(h.result)checked.push({d,h})}));
+  const rw=checked.filter(x=>x.h.result==='Rework'),fp=checked.length?Math.round((checked.length-rw.length)/checked.length*100):100;
+  return{title:`${st[4].v} drawings issued; ${plural(rw.length,'revision')} returned for rework, a first-pass approval rate of ${fp}%`,
+  chart:`<div><p class="mu sm" style="margin-bottom:10px">Drawings by current status</p>${bars(st,Math.max(...st.map(s=>s.v),1),v=>plural(v,'drawing'))}</div>`,
+  table:`<div class="pn-h" style="border-top:1px solid var(--ln)"><div><h2>Rework register</h2><p>Every revision a checker returned, with the reason</p></div></div>`+(rw.length?table([{h:'Drawing'},{h:'Prepared by'},{h:'Returned'},{h:'Checker'},{h:'Reason'}],rw.sort((a,b)=>b.h.rdate.localeCompare(a.h.rdate)).map(({d,h})=>`<tr data-act="open-dwg" data-id="${d.no}">${td('Drawing',`<span class="code" style="color:var(--ink)">${d.no} · R${h.rev}</span><span class="sub">${esc(d.title)}</span>`,'wrapc')}${td('Prepared by',esc(nm(h.by)))}${td('Returned',`<span class="num">${fmt(h.rdate)}</span>`)}${td('Checker',esc(nm(h.rby)))}${td('Reason',esc(h.comment),'wrapc')}</tr>`)):empty('No rework recorded','')),
+  csv:[['Drawing','Revision','Prepared by','Returned','Checker','Reason'],...rw.map(({d,h})=>[d.no,'R'+h.rev,nm(h.by),h.rdate,nm(h.rby),h.comment])]};
+ },
+ effort(){
+  const list=S.tasks.filter(t=>t.logged>0&&(!S.ui.mp||t.p===S.ui.mp)).map(t=>({t,v:Math.round((t.logged-t.est)/t.est*100)})).sort((a,b)=>b.v-a.v);
+  const done=list.filter(x=>x.t.status==='Completed'),E=done.reduce((a,x)=>a+x.t.est,0),L=done.reduce((a,x)=>a+x.t.logged,0),vv=E?Math.round((L-E)/E*100):0;
+  return{title:done.length?`Completed tasks used ${Math.abs(vv)}% ${vv>=0?'more':'fewer'} hours than estimated (${L} h against ${E} h)`:'No completed tasks with logged hours in this selection',
+  chart:'',
+  table:list.length?table([{h:'Task'},{h:'Owner'},{h:'Status'},{h:'Estimate',r:1},{h:'Logged',r:1},{h:'Variance',r:1}],list.map(({t,v})=>`<tr data-act="open-task" data-id="${t.id}">${td('Task',`${esc(t.title)}<span class="sub code">${t.id} · ${short(t.p)}</span>`,'wrapc')}${td('Owner',esc(nm(t.owner)))}${td('Status',tBadge(t))}${td('Estimate',`<span class="num">${t.est} h</span>`,'r')}${td('Logged',`<span class="num">${t.logged} h</span>`,'r')}${td('Variance',`<span class="num ${v>10?'late':''}">${v>0?'+':''}${v}%</span>`,'r')}</tr>`)):empty('No logged hours yet',''),
+  csv:[['Task','Title','Owner','Status','Estimate h','Logged h','Variance %'],...list.map(({t,v})=>[t.id,t.title,nm(t.owner),t.status,t.est,t.logged,v])]};
+ },
+};
+
+/* ---------- office admin ---------- */
+ROUTES.admin=()=>{
+ const pend=S.leaves.filter(l=>l.status==='Pending').length,tab=S.ui.atab;
+ const head=ph('Office admin','Attendance, leave, expenses, licences and the holiday calendar.');
+ const tb=tabs('atab',[['att','Attendance'],['leave',`Leave${pend?` <span class="mu">${pend} pending</span>`:''}`],['exp','Expenses'],['assets','Assets and licences'],['hol','Holidays']]);
+ let b='';
+ if(tab==='leave')b=`<section class="pn"><div class="pn-h"><div><h2>Leave requests</h2><p>Approved leave updates attendance and team availability automatically.</p></div><button class="btn pri" data-act="new-leave">${icon('plus')}Apply for leave</button></div>${table([{h:'Request'},{h:'Employee'},{h:'Type'},{h:'Dates'},{h:'Days',r:1},{h:'Reason'},{h:'Status'},{h:''}],[...S.leaves].sort((a,b)=>(b.status==='Pending')-(a.status==='Pending')||b.from.localeCompare(a.from)).map(l=>`<tr>${td('Request',`<span class="code">${l.id}</span>`)}${td('Employee',esc(nm(l.emp)))}${td('Type',esc(l.type))}${td('Dates',`<span class="num">${fmt(l.from)}${l.to!==l.from?' – '+fmt(l.to):''}</span>`)}${td('Days',`<span class="num">${workDays(l.from,l.to)}</span>`,'r')}${td('Reason',esc(l.reason)+(l.note?`<span class="sub">${esc(l.note)}</span>`:''),'wrapc')}${td('Status',bd(l.status==='Approved'?'ok':l.status==='Rejected'?'ba':'wa',l.status))}${td('',l.status==='Pending'&&can('leave')?`<span class="acts" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn s" data-act="leave-reject" data-id="${l.id}">Reject</button><button class="btn s pri" data-act="leave-approve" data-id="${l.id}">Approve</button></span>`:'')}</tr>`))}</section>`;
+ else if(tab==='exp'){const mon=TODAY.slice(0,7),lm=iso(new Date(T0.getFullYear(),T0.getMonth()-1,1)).slice(0,7),sum=m=>S.exp.filter(x=>x.date.slice(0,7)===m).reduce((a,x)=>a+x.amt,0);
+  b=`<section class="pn"><div class="pn-h"><div><h2>Expenses</h2><p>This month ${inr(sum(mon))} · last month ${inr(sum(lm))}</p></div><button class="btn pri" data-act="new-expense">${icon('plus')}Add expense</button></div>${table([{h:'Date'},{h:'Category'},{h:'Description'},{h:'Paid by'},{h:'Mode'},{h:'Amount',r:1}],[...S.exp].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<tr>${td('Date',`<span class="num">${fmt(x.date)}</span><span class="sub code">${x.id}</span>`)}${td('Category',esc(x.cat))}${td('Description',esc(x.desc),'wrapc')}${td('Paid by',esc(nm(x.by)))}${td('Mode',esc(x.mode))}${td('Amount',`<span class="num">${inr(x.amt)}</span>`,'r')}</tr>`))}</section>`}
+ else if(tab==='assets')b=`<section class="pn"><div class="pn-h"><div><h2>Assets and licences</h2><p>Renewals within 30 days are highlighted</p></div></div>${table([{h:'Asset'},{h:'Type'},{h:'Quantity'},{h:'Assigned to'},{h:'Renewal'},{h:''}],[...S.assets].sort((a,b)=>a.renew.localeCompare(b.renew)).map(a=>{const n=diff(a.renew,TODAY);return`<tr>${td('Asset',`<b style="font-weight:500">${esc(a.name)}</b>`,'wrapc')}${td('Type',esc(a.type))}${td('Quantity',esc(a.qty))}${td('Assigned to',esc(a.to))}${td('Renewal',`<span class="num ${n<=30?'soon':''}">${fmtY(a.renew)}</span><span class="sub">${esc(rel(a.renew))}</span>`)}${td('',n<=30&&can('office')?`<button class="btn s" data-act="renew" data-id="${a.id}">Record renewal</button>`:'')}</tr>`}))}</section>`;
+ else if(tab==='hol'){const list=[];for(let y=T0.getFullYear();y<=T0.getFullYear()+1;y++)HOL.forEach(([md,n])=>{const d=`${y}-${md}`;if(diff(d,TODAY)>=0&&diff(d,TODAY)<=366)list.push([d,n])});list.sort((a,b)=>a[0].localeCompare(b[0]));
+  b=`<section class="pn"><div class="pn-h"><div><h2>Office holidays</h2><p>Next 12 months. Festival holidays are added each year once the dates are notified.</p></div></div>${table([{h:'Date'},{h:'Holiday'},{h:'In'}],list.map(([d,n])=>`<tr>${td('Date',`<span class="num">${fmtLong(d)}</span>`)}${td('Holiday',esc(n))}${td('In',`<span class="num">${plural(diff(d,TODAY),'day')}</span>`)}</tr>`))}</section>`}
+ else{const cnt=k=>EMP.filter(e=>S.att[e.id].st===k).length;
+  b=`<form class="pn" data-form="attendance" novalidate><div class="pn-h"><div><h2>Attendance for ${fmtLong(TODAY)}</h2><p>${cnt('Present')} present · ${cnt('Site visit')} on site · ${cnt('Half day')} half day · ${cnt('On leave')} on leave · ${cnt('Absent')} absent</p></div><button class="btn pri" type="submit">Save attendance</button></div>${table([{h:'Employee'},{h:'Status'},{h:'In time'},{h:'Note'}],EMP.map(e=>{const a=S.att[e.id],lv=onLeave(e.id,TODAY);return`<tr>${td('Employee',person(e.id,e.des))}${td('Status',`<div class="fld" data-for="st-${e.id}" style="min-width:150px">${sel('st-'+e.id,['Present','Half day','Site visit','On leave','Absent'].map(s=>opt(s,s,a.st)).join(''),`aria-label="Status for ${esc(e.name)}" ${lv?'disabled':''}`)}</div>`)}${td('In time',`<div class="fld" data-for="in-${e.id}" style="min-width:120px">${inp('in-'+e.id,`type="time" value="${a.in||''}" aria-label="In time for ${esc(e.name)}" ${lv?'disabled':''}`)}</div>`)}${td('Note',`<div class="fld" style="min-width:180px">${inp('note-'+e.id,`value="${esc(lv?'Approved leave':a.note||'')}" aria-label="Note for ${esc(e.name)}" ${lv?'disabled':''}`)}</div>`)}</tr>`}),'stack att')}</form>`}
+ return head+tb+b;
+};
+const workDays=(a,b)=>{let n=0;for(let d=a;d<=b;d=addDays(d,1))if(isWork(d))n++;return n};
+
+/* ---------- actions ---------- */
+const DEF={pq:'',pst:'open',ppm:'',tq:'',tp:'',to:'',tpr:'',tmine:'',tstat:'open',ptab:'workflow',wdone:false,eq:'',eg:'',dq:'',dp:'',dst:'all',bst:'Open',mis:'status',mper:'14',mp:'',atab:'att',rday:''};
+const subBtn=f=>f.querySelector('[type=submit]')||(f.id&&$(`[form="${f.id}"]`));
+function repaint(){const r=route();S.route=r;S.body=null;const y=window.scrollY;$('#main').innerHTML=ROUTES[r.name](r.arg);renderNav(KEY[r.name]);window.scrollTo(0,y);redrawDrawer()}
+const A={
+ noop(){},
+ go(d){if(d.set)d.set.split('&').forEach(kv=>{const[k,v]=kv.split('=');S.ui[k]=v});if(d.set?.includes('rday'))S.ui.rtab='team';goto(d.h)},
+ 'nav-open'(){$('#app').classList.add('nav-open');$('#scrim').hidden=false;setTimeout(()=>$('#nav a')?.focus(),60)},
+ 'nav-close'(){$('#app').classList.remove('nav-open');$('#scrim').hidden=true;$('.topm .btn')?.focus()},
+ 'close-top'(){if(!$('#modal').hidden)closeModal();else closeDrawer()},
+ 'close-drawer'(){closeDrawer()},
+ 'close-modal'(){closeModal()},
+ 'open-project'(d){if(S.route?.arg!==d.id)S.ui.ptab='workflow';goto('project-'+d.id.toLowerCase())},
+ 'open-task'(d){S.ui.stErr=null;openDrawer(taskDrawer(d.id))},
+ 'open-stage'(d){S.ui.stErr=null;openDrawer(stageDrawer(d.p,+d.n))},
+ 'open-dwg'(d){openDrawer(dwgDrawer(d.id))},
+ 'open-emp'(d){openDrawer(empDrawer(d.id))},
+ 'open-report'(d){openDrawer(reportDrawer(d.id))},
+ tab(d){S.ui[d.k]=d.v;render(true)},
+ tstat(d){S.ui.tstat=d.v;refresh();$(`[data-act="tstat"][data-v="${d.v}"]`)?.focus()},
+ dst(d){S.ui.dst=d.v;refresh();$(`[data-act="dst"][data-v="${d.v}"]`)?.focus()},
+ bst(d){S.ui.bst=d.v;render(true);$(`[data-act="bst"][data-v="${d.v}"]`)?.focus()},
+ 'clear-f'(d){d.keys.split(',').forEach(k=>S.ui[k]=DEF[k]);render(true)},
+ appr(d){S.ui.appr=d.v;render(true);$(`[data-act="appr"][data-v="${d.v}"]`)?.focus()},
+ mis(d){S.ui.mis=d.v;S.ui.misLoad=true;render(true);$(`[data-act="mis"][data-v="${d.v}"]`)?.focus()},
+ rday(d){S.ui.rday=d.v;render(true)},
+ remind(d){const ids=d.ids.split(',');toast(`Reminder sent to ${ids.map(nm).join(', ')}`);log(`Sent a daily report reminder to ${ids.map(nm).join(', ')}`)},
+ 'copy-csv'(){
+  const rows=S.csv||[],txt=rows.map(r=>r.map(c=>{const s=String(c??'');return/[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s}).join(',')).join('\n');
+  const fb=()=>openModal(mdHead('Copy report data','Automatic copying is blocked here. Select the text and copy it.')+`<div class="dw-b"><textarea class="inp" rows="10" readonly aria-label="Report data as CSV" style="font:13px/1.5 var(--fm)">${esc(txt)}</textarea></div><div class="dw-f"><button class="btn" data-act="close-modal">Done</button></div>`);
+  try{navigator.clipboard.writeText(txt).then(()=>toast(`Copied ${plural(rows.length-1,'row')}. Paste into Excel or Google Sheets.`),fb)}catch(e){fb()}
+ },
+ 'new-project'(){
+  const eng=EMP.filter(e=>e.grp==='Engineering'&&e.id!=='E01'),drf=EMP.filter(e=>e.grp==='Drafting');
+  openModal(`<form data-form="new-project" novalidate style="display:contents">${mdHead('New project','The project gets a code and the standard nine-stage workflow.')}<div class="dw-b"><div class="form">
+  <div class="frow">${fld('client','Client',inp('client','autocomplete="organization" placeholder="For example: Shivam Polymers Pvt. Ltd."'),{req:true})}${fld('site','Site',inp('site','placeholder="For example: Supa MIDC, Ahilyanagar"'),{req:true})}</div>
+  ${fld('title','Building',inp('title','placeholder="For example: Warehouse, 40 × 90 m with 5 t EOT crane"'),{req:true})}
+  <div class="frow three">${fld('pm','Project manager',sel('pm',opt('E01','Anand Deshpande','E01')+opt('U0','Rajesh Kulkarni','')))}${fld('eng','Design engineer',sel('eng',eng.map(e=>opt(e.id,e.name,'E03')).join('')))}${fld('drf','Draughtsman',sel('drf',drf.map(e=>opt(e.id,e.name,'E06')).join('')))}</div>
+  <div class="frow three">${fld('start','Start',inp('start',`type="date" value="${TODAY}"`),{req:true})}${fld('due','Target completion',inp('due',`type="date" min="${TODAY}"`),{req:true})}${fld('pri','Priority',sel('pri',['High','Medium','Low'].map(x=>opt(x,x,'Medium')).join('')))}</div>
+  <div class="fld"><span class="lbl" id="lbl-sc">Stages in scope</span><div class="checks" role="group" aria-labelledby="lbl-sc" style="max-height:none;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))">${STG.map(s=>`<label class="chk"><input type="checkbox" name="sc-${s.n}" ${s.opt?'':'disabled'} checked>${s.n}. ${esc(s.name)}${s.opt?' <span class="mu sm">optional</span>':''}</label>`).join('')}</div><p class="hint">Stage owners are set from the team above. You can change them per stage later.</p></div>
+  </div></div><div class="dw-f"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn pri" type="submit">Create project</button></div></form>`);
+ },
+ 'new-task'(d){newTaskModal(d.p,d.s?+d.s:null)},
+ hold(d){openModal(`<form data-form="hold" data-id="${d.id}" novalidate style="display:contents">${mdHead('Put project on hold','Stages in progress pause until the project resumes.')}<div class="dw-b"><div class="form">${fld('reason','Reason',ta('reason','','rows="3" placeholder="For example: waiting for revised architect drawings"'),{req:true,hint:'Shown on the project, the dashboard and the workflow.'})}</div></div><div class="dw-f"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn pri" type="submit">Put on hold</button></div></form>`,true)},
+ resume(d,btn){busy(btn,()=>{const p=P(d.id);p.status='Active';p.holdReason='';S.stages[p.id].forEach(s=>{if(s.status==='hold')s.status=s.prev||'active'});const ts=S.tasks.filter(t=>t.p===p.id&&t.status==='On hold');ts.forEach(t=>t.status='In progress');log('Resumed project',p.id);toast(`${p.client} resumed${ts.length?`. ${plural(ts.length,'task')} back in progress`:''}`);repaint()},'Resuming…')},
+ 'close-project'(d){
+  const p=P(d.id),st=S.stages[p.id].filter(s=>!['done','na'].includes(s.status)),ot=S.tasks.filter(t=>t.p===p.id&&isOpen(t)),dw=S.dwg.filter(x=>x.p===p.id&&x.status!=='Issued');
+  if(st.length||ot.length||dw.length){openModal(mdHead('This project cannot be closed yet','Every stage, task and drawing must be finished first.')+`<div class="dw-b"><div class="alert ba" role="alert">${icon('alert')}<div><b>Still open</b><ul style="margin:6px 0 0;padding-left:18px">${st.length?`<li>${plural(st.length,'stage')}: ${esc(st.map(s=>s.n+'. '+STG[s.n-1].short).join(', '))}</li>`:''}${ot.length?`<li>${plural(ot.length,'open task')}: ${esc(ot.map(t=>t.id).join(', '))}</li>`:''}${dw.length?`<li>${plural(dw.length,'drawing')} not issued: ${esc(dw.map(x=>x.no).join(', '))}</li>`:''}</ul></div></div></div><div class="dw-f"><button class="btn pri" data-act="close-modal">OK</button></div>`,true);return}
+  openModal(`<form data-form="close-project" data-id="${p.id}" novalidate style="display:contents">${mdHead('Close project',p.client)}<div class="dw-b"><div class="form"><div class="alert ok">${icon('check')}<div><b>Ready to close</b>All stages are complete, all tasks are done and all drawings are issued.</div></div>${fld('note','Closing note',ta('note','','rows="2" placeholder="Optional: final submission details"'))}</div></div><div class="dw-f"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn pri" type="submit">Close project</button></div></form>`,true);
+ },
+ 'stage-start'(d){const n=+d.n,miss=predsDone(d.p,n);if(miss.length){S.ui.stErr={pid:d.p,n,kind:'start',miss,tasks:[]};redrawDrawer();$('#drawer .dw-b').scrollTop=0;return}startStage(d.p,n)},
+ 'stage-complete'(d){const n=+d.n,miss=predsDone(d.p,n),ot=S.tasks.filter(t=>t.p===d.p&&t.s===n&&isOpen(t)).map(t=>t.id);if(miss.length||ot.length){S.ui.stErr={pid:d.p,n,kind:'complete',miss,tasks:ot};redrawDrawer();$('#drawer .dw-b').scrollTop=0;$('#drawer [name=reason]')?.focus();return}completeStage(d.p,n)},
+ 'stage-review'(d){const s=stg(d.p,+d.n);s.status='review';log(`Sent stage ${s.n}, ${sname(s.n)}, for review to ${nm(s.reviewer)}`,d.p);toast(`${sname(s.n)} sent to ${nm(s.reviewer)} for review`);repaint()},
+ 'stage-reopen'(d){const s=stg(d.p,+d.n);s.status='active';log(`Returned stage ${s.n} to in progress`,d.p);toast(`${sname(s.n)} is back in progress`);repaint()},
+ resolve(d){const b=S.blockers.find(x=>x.id===d.id);openModal(`<form data-form="resolve" data-id="${d.id}" novalidate style="display:contents">${mdHead('Resolve blocker',`Raised by ${nm(b.emp)} on ${fmt(b.date)}`)}<div class="dw-b"><div class="form"><p class="cmt">${esc(b.text)}</p>${fld('note','How was it resolved?',ta('note','','rows="2" placeholder="For example: survey received by email on 5 Dec"'),{req:true})}</div></div><div class="dw-f"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn pri" type="submit">Mark resolved</button></div></form>`,true)},
+ 'rep-add'(){$('#rep-rows').insertAdjacentHTML('beforeend',repRow({}));const rows=$$('#rep-rows .entry');rows.at(-1).querySelector('select').focus();repTotal($('[data-form="report"]'))},
+ 'rep-del'(d){const rows=$$('#rep-rows .entry');if(rows.length<2){toast('A report needs at least one task','bad');return}$(`.entry[data-row="${d.row}"]`)?.remove();repTotal($('[data-form="report"]'));$('#rep-rows select')?.focus()},
+ 'rep-amend'(){S.ui.repEdit=true;render(true)},
+ 'rep-cancel'(){S.ui.repEdit=false;render(true)},
+ 'dwg-new'(){dwgUploadModal(null,'new')},
+ 'dwg-up'(d){dwgUploadModal(d.id,d.mode)},
+ 'dwg-submit'(d){const x=DWG(d.id);openModal(`<form data-form="dwg-submit" data-id="${x.no}" novalidate style="display:contents">${mdHead(`Submit ${x.no} R${x.rev} for review`,x.title)}<div class="dw-b"><div class="form">${fld('chk','Checker',sel('chk',opt('E02','Priya Joshi',x.chk)+opt('U0','Rajesh Kulkarni',x.chk)+opt('E05','Amit Shinde',x.chk)),{req:true})}${fld('note','Note for the checker',ta('note','','rows="2" placeholder="Optional: what to look at first"'))}</div></div><div class="dw-f"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn pri" type="submit">Submit for review</button></div></form>`,true)},
+ 'dwg-issue'(d){const x=DWG(d.id),k=x.p.slice(-3),n=S.dwg.filter(y=>y.issue&&y.p===x.p).length+1;openModal(`<form data-form="dwg-issue" data-id="${x.no}" novalidate style="display:contents">${mdHead(`Issue ${x.no} R${x.rev}`,'Records the external issue with a transmittal number.')}<div class="dw-b"><div class="form">${fld('to','Issued to',inp('to',`value="${esc(P(x.p).client)}"`),{req:true})}<div class="frow">${fld('tr','Transmittal number',inp('tr',`value="TR-${k}-${pad(n+2)}" spellcheck="false"`),{req:true,hint:'Format TR-031-05'})}${fld('date','Issue date',inp('date',`type="date" value="${TODAY}" max="${TODAY}"`),{req:true})}</div></div></div><div class="dw-f"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn pri" type="submit">${icon('send',16)}Mark as issued</button></div></form>`,true)},
+ 'new-leave'(){
+  const self=!can('leave');let nw=D(1);while(!isWork(nw))nw=addDays(nw,1);
+  openModal(`<form data-form="new-leave" novalidate style="display:contents">${mdHead(self?'Request leave':'Apply for leave',self?'Your request goes to the office for approval.':'The request is added as pending.')}<div class="dw-b"><div class="form">${self?`<input type="hidden" name="emp" value="${me()}">`:fld('emp','Employee',sel('emp',opt('','Choose an employee','')+EMP.map(e=>opt(e.id,e.name,'')).join('')),{req:true})}${fld('type','Leave type',sel('type',['Casual leave','Sick leave','Earned leave','Compensatory off'].map(x=>opt(x,x,'Casual leave')).join('')))}<div class="frow">${fld('from','From',inp('from',`type="date" value="${nw}"`),{req:true})}${fld('to','To',inp('to',`type="date" value="${nw}"`),{req:true})}</div>${fld('reason','Reason',inp('reason','placeholder="For example: family function in Satara"'),{req:true})}</div></div><div class="dw-f"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn pri" type="submit">Send request</button></div></form>`,true);
+ },
+ 'leave-approve'(d){const l=S.leaves.find(x=>x.id===d.id);l.status='Approved';l.by=me();if(TODAY>=l.from&&TODAY<=l.to)S.att[l.emp]={st:'On leave',in:''};log(`Approved ${l.type.toLowerCase()} for ${nm(l.emp)} (${fmt(l.from)}${l.to!==l.from?'–'+fmt(l.to):''})`);toast(`Leave approved for ${nm(l.emp)}`);repaint()},
+ 'leave-reject'(d){const l=S.leaves.find(x=>x.id===d.id);openModal(`<form data-form="leave-reject" data-id="${l.id}" novalidate style="display:contents">${mdHead('Reject leave request',`${nm(l.emp)} · ${l.type} · ${fmt(l.from)}${l.to!==l.from?' – '+fmt(l.to):''}`)}<div class="dw-b"><div class="form">${fld('reason','Reason for rejecting',ta('reason','','rows="2" placeholder="For example: Talegaon submission due that week. Please move by a week."'),{req:true,hint:'The employee sees this reason.'})}</div></div><div class="dw-f"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn pri" type="submit">Reject request</button></div></form>`,true)},
+ 'new-expense'(){openModal(`<form data-form="new-expense" novalidate style="display:contents">${mdHead('Add expense','Recorded for the office expense register.')}<div class="dw-b"><div class="form"><div class="frow">${fld('date','Date',inp('date',`type="date" value="${TODAY}" max="${TODAY}"`),{req:true})}${fld('amt','Amount (₹)',inp('amt','type="number" min="1" step="1" inputmode="numeric" placeholder="2380"'),{req:true})}</div>${fld('cat','Category',sel('cat',opt('','Choose a category','')+['Printing and plotting','Travel: site visit','Office supplies','Software and licences','Courier','Repairs and maintenance','Refreshments'].map(x=>opt(x,x,'')).join('')),{req:true})}${fld('desc','Description',inp('desc','placeholder="For example: A1 plots for 031 GA set, 8 sheets"'),{req:true})}<div class="frow">${fld('by','Paid by',sel('by',opt('E10','Kavita Pawar','E10')+opt('U0','Rajesh Kulkarni','')+EMP.filter(e=>e.id!=='E10').map(e=>opt(e.id,e.name,'')).join('')))}${fld('mode','Payment mode',sel('mode',['Petty cash','Bank transfer','Card','UPI','Reimbursement'].map(x=>opt(x,x,'Petty cash')).join('')))}</div></div></div><div class="dw-f"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn pri" type="submit">Add expense</button></div></form>`,true)},
+ renew(d){const a=S.assets.find(x=>x.id===d.id);openModal(`<form data-form="renew" data-id="${a.id}" novalidate style="display:contents">${mdHead('Record renewal',a.name)}<div class="dw-b"><div class="form">${fld('date','Next renewal date',inp('date',`type="date" value="${addDays(a.renew,365)}" min="${addDays(a.renew,1)}"`),{req:true,hint:`Current renewal: ${fmtY(a.renew)}`})}</div></div><div class="dw-f"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn pri" type="submit">Save</button></div></form>`,true)},
+};
+function startStage(pid,n,ovr){const s=stg(pid,n);s.status='active';s.as=TODAY;if(ovr)s.override=ovr;S.ui.stErr=null;log(`Started stage ${n}, ${sname(n)}${ovr?'. Override: '+ovr.reason:''}`,pid);toast(`${sname(n)} started`);repaint()}
+function completeStage(pid,n,ovr){
+ const s=stg(pid,n);s.status='done';s.ae=TODAY;if(!s.as)s.as=TODAY;if(ovr)s.override=ovr;S.ui.stErr=null;
+ log(`Completed stage ${n}, ${sname(n)}${ovr?'. Override: '+ovr.reason:''}`,pid);
+ const nx=STG.filter(x=>PRED[x.n].includes(n)&&stg(pid,x.n).status==='todo'&&!predsDone(pid,x.n).length).map(x=>x.n);
+ toast(`${sname(n)} completed.${nx.length?` Stage ${nx.join(' and ')} can start now.`:''}`);repaint();
+}
+function repTotal(f){if(!f)return;const t=$$('[name^="hours-"]',f).reduce((a,i)=>a+(parseFloat(i.value)||0),0);const el=$('#rep-total');if(el){el.textContent=`Total ${t} h`;el.classList.toggle('late',t>14)}}
+const CHG={
+ 'nt-proj'(t){const f=t.form;f.querySelector('[name=stage]').innerHTML=newTaskModal.st(t.value);f.querySelector('[name=dep]').innerHTML=newTaskModal.dep(t.value)},
+ 'nt-owner'(t){const h=$('#h-owner');if(!h)return;if(!t.value){h.textContent='Select an owner to see their current load.';return}const l=load(t.value),ot=S.tasks.filter(x=>x.owner===t.value&&isOpen(x)).length;h.innerHTML=`${esc(first(t.value))} has ${plural(ot,'open task')} and ${l.h} h due this week (<span class="${l.pct>100?'late':l.pct>85?'soon':''}">${l.pct}% of ${CAP} h</span>)${onLeave(t.value,TODAY)?'. On leave today.':''}`},
+ 'dw-proj'(t){const f=t.form;f.querySelector('[name=no]').value=dwgUploadModal.next(t.value)},
+ 'rep-task'(t){const k=t.name.split('-')[1],x=T(t.value),pi=t.form.querySelector(`[name="prog-${k}"]`),h=t.form.querySelector(`[data-for="prog-${k}"] .hint`)||(()=>{const p=document.createElement('p');p.className='hint';t.form.querySelector(`[data-for="prog-${k}"]`).append(p);return p})();pi.disabled=!x&&!!t.value;if(!x)pi.value='';h.textContent=x?`Was ${x.prog}%`:t.value?'Not tracked':''},
+ 'rep-total'(t){repTotal(t.form)},
+ 'rday-pick'(t){if(t.value&&t.value<=TODAY){S.ui.rday=t.value;render(true)}},
+ 'mis-sel'(t){S.ui.mis=t.value;S.ui.misLoad=true;render(true)},
+};
+
+/* ---------- forms ---------- */
+const FORMS={
+ 'new-project'(f){
+  if(!validate(f,{client:v=>v.length<3?'Enter the client name':'',site:v=>!v?'Enter the site location':'',title:v=>v.length<5?'Describe the building, for example “Warehouse, 40 × 90 m”':'',start:v=>!v?'Choose a start date':'',due:(v,f)=>!v?'Choose a target completion date':diff(v,TODAY)<0?'The target date is in the past':diff(v,val(f,'start'))<14?'Allow at least 14 days after the start date':''}))return;
+  busy(subBtn(f),()=>{
+   const n=Math.max(...S.projects.map(p=>+p.id.slice(-3)))+1,id=`PRJ-${String(T0.getFullYear()).slice(2)}-${String(n).padStart(3,'0')}`;
+   const team={eng:val(f,'eng'),drf:val(f,'drf'),chk:'E02'},start=val(f,'start'),due=val(f,'due'),skip=[3,8].filter(k=>!f.querySelector(`[name="sc-${k}"]`).checked);
+   S.projects.push({id,title:val(f,'title'),client:val(f,'client'),site:val(f,'site'),pm:val(f,'pm'),start,due,pri:val(f,'pri'),status:'Active',holdReason:'',closed:null,team});
+   S.stages[id]=buildStages({start:diff(start,TODAY),due:diff(due,TODAY),team,done:0,skip,active:diff(start,TODAY)<=0?[1]:[]});
+   log(`Created project ${id} for ${val(f,'client')}`,id);closeModal();toast(`${id} created with ${9-skip.length} stages`);S.ui.ptab='workflow';goto('project-'+id.toLowerCase());
+  },'Creating…');
+ },
+ hold(f){if(!validate(f,{reason:v=>v.length<10?'Explain the reason in at least 10 characters':''}))return;busy(subBtn(f),()=>{const p=P(f.dataset.id);p.status='On hold';p.holdReason=val(f,'reason');S.stages[p.id].forEach(s=>{if(['active','review'].includes(s.status)){s.prev=s.status;s.status='hold'}});log('Put project on hold: '+p.holdReason,p.id);closeModal();toast(`${p.client} is on hold`);repaint()})},
+ 'close-project'(f){busy(subBtn(f),()=>{const p=P(f.dataset.id);p.status='Completed';p.closed=TODAY;log('Closed project'+(val(f,'note')?': '+val(f,'note'):''),p.id);closeModal();toast(`${p.client} closed`);repaint()},'Closing…')},
+ 'stage-assign'(f){const s=stg(f.dataset.p,+f.dataset.n),o=val(f,'owner'),r=val(f,'reviewer');if(o===r){formErr(f,'The owner and reviewer must be different people.');return}busy(subBtn(f),()=>{const ch=[];if(o!==s.owner)ch.push(`owner ${nm(o)}`);if(r!==s.reviewer)ch.push(`reviewer ${nm(r)}`);s.owner=o;s.reviewer=r;if(ch.length)log(`Stage ${s.n}: ${ch.join(', ')}`,f.dataset.p);toast(ch.length?'Stage assignment saved':'No changes to save');repaint()})},
+ 'stage-override'(f){if(!validate(f,{reason:v=>v.length<10?'Explain the reason in at least 10 characters':''}))return;const pid=f.dataset.p,n=+f.dataset.n,o={reason:val(f,'reason'),by:me(),date:TODAY};busy(subBtn(f),()=>f.dataset.kind==='start'?startStage(pid,n,o):completeStage(pid,n,o))},
+ 'new-task'(f){
+  const contrib=$$('[name=contrib]:checked',f).map(x=>x.value);
+  if(!validate(f,{proj:v=>!v?'Choose a project':'',stage:(v,f)=>!v?'Choose a stage':stg(val(f,'proj'),+v).status==='done'?'This stage is already complete. Choose an open stage.':'',title:v=>v.length<5?'Describe the task in at least 5 characters':'',owner:v=>!v?'Choose who owns this task':'',contrib:(v,f)=>contrib.includes(val(f,'owner'))?'The owner is already accountable. Untick them as a contributor.':'',start:v=>!v?'Choose a start date':'',due:(v,f)=>!v?'Choose a due date':v<val(f,'start')?'The due date is before the start date':v<TODAY?'The due date is in the past':'',est:v=>{const n=+v;return!v?'Enter an estimate in hours':!(n>=.5&&n<=200)?'Enter between 0.5 and 200 hours':Math.round(n*2)!==n*2?'Use half-hour steps':''}}))return;
+  busy(subBtn(f),()=>{
+   const id='TSK-'+(Math.max(...S.tasks.map(t=>+t.id.slice(4)))+1),dep=val(f,'dep');
+   const t={id,p:val(f,'proj'),s:+val(f,'stage'),title:val(f,'title'),owner:val(f,'owner'),contrib,pri:val(f,'pri'),status:'Not started',prog:0,est:+val(f,'est'),logged:0,start:val(f,'start'),due:val(f,'due'),base:val(f,'due'),deps:dep?[dep]:[],desc:val(f,'desc')||'No notes added.',comments:[],dueLog:[]};
+   S.tasks.push(t);log(`Created ${id} and assigned it to ${nm(t.owner)}`,t.p);closeModal();toast(`${id} assigned to ${nm(t.owner)}`);repaint();
+  },'Creating…');
+ },
+ 'task-save'(f){
+  const t=T(f.dataset.id),mgr=can('assign'),st=val(f,'status'),pr=+val(f,'prog'),due=mgr?val(f,'due'):t.due;
+  const rules={status:v=>{if(v==='Completed'){const o=t.deps.map(T).filter(d=>d&&isOpen(d));if(o.length)return`Complete ${o.map(d=>d.id).join(', ')} first. This task depends on it.`}if(v==='Not started'&&pr>0)return'A task with progress cannot be “Not started”. Choose In progress.';return''}};
+  if(mgr){rules.due=v=>!v?'Choose a due date':v<t.start?'The due date is before the start date':'';rules.dueReason=v=>due!==t.due&&v.length<5?'Give a reason for the new date':''}
+  if(!validate(f,rules))return;
+  busy(subBtn(f),()=>{
+   const ch=[];let np=['Completed','In review'].includes(st)?100:pr;
+   if(st!==t.status){ch.push(`status ${t.status} → ${st}`);t.status=st}
+   if(np!==t.prog){ch.push(`progress ${t.prog}% → ${np}%`);t.prog=np}
+   if(mgr){const o=val(f,'owner'),pri=val(f,'pri');if(pri!==t.pri){ch.push(`priority ${pri}`);t.pri=pri}if(o!==t.owner){ch.push(`owner ${nm(t.owner)} → ${nm(o)}`);t.owner=o;t.contrib=t.contrib.filter(c=>c!==o)}if(due!==t.due){t.dueLog.push({from:t.due,to:due,by:me(),date:TODAY,reason:val(f,'dueReason')});ch.push(`due ${fmt(t.due)} → ${fmt(due)}`);t.due=due}}
+   if(!ch.length){toast('Nothing changed');return}
+   log(`Updated ${t.id}: ${ch.join(', ')}`,t.p);toast(`${t.id} updated`);repaint();
+  });
+ },
+ 'task-comment'(f){if(!validate(f,{comment:v=>v.length<2?'Write a comment first':''}))return;const t=T(f.dataset.id);t.comments.push({by:me(),at:TODAY,time:nowMin(),text:val(f,'comment')});log(`Commented on ${t.id}`,t.p);toast('Comment posted');redrawDrawer()},
+ report(f){
+  clearErr(f);const amend=!!f.dataset.amend,u=me(),rows=$$('.entry',f),seen=new Set(),bad=[];let total=0;
+  const B=(n,m)=>{markErr(f,n,m);bad.push(n)};
+  rows.forEach(r=>{const k=r.dataset.row,task=val(f,'task-'+k),h=parseFloat(val(f,'hours-'+k)),pr=val(f,'prog-'+k),w=val(f,'work-'+k),t=T(task);
+   if(!task)B('task-'+k,'Choose a task');else if(seen.has(task))B('task-'+k,'This task is already in the report');seen.add(task);
+   if(!(h>=.5&&h<=12)||Math.round(h*2)!==h*2)B('hours-'+k,'Enter 0.5 to 12, in half hours');else total+=h;
+   if(t){if(pr==='')B('prog-'+k,'Enter progress');else if(!(+pr>=0&&+pr<=100))B('prog-'+k,'Enter 0 to 100');else if(!amend&&+pr<t.prog)B('prog-'+k,`Was ${t.prog}%; it cannot go down`)}
+   if(w.length<15)B('work-'+k,'Describe the work in at least 15 characters');
+  });
+  if(total>14){$('#rep-total').classList.add('late');formErr(f,`Total is ${total} h. A day cannot have more than 14 hours; check the hours.`);return}
+  if(val(f,'plan').length<10)B('plan','Write the plan in at least 10 characters');
+  if(val(f,'blocker')&&!val(f,'on'))B('on','Choose who you are waiting on');
+  if(amend&&val(f,'reason').length<5)B('reason','Give a reason for the amendment');
+  if(bad.length){f.querySelector(`[name="${bad[0]}"]`)?.focus();return}
+  busy(subBtn(f),()=>{
+   const entries=rows.map(r=>{const k=r.dataset.row,task=val(f,'task-'+k),t=T(task);return{task,hours:parseFloat(val(f,'hours-'+k)),work:val(f,'work-'+k),prog:t?+val(f,'prog-'+k):null}});
+   let rep=repOf(u,TODAY);
+   if(amend){rep.entries.forEach(e=>{const t=T(e.task);if(t)t.logged=Math.max(0,t.logged-e.hours)});rep.amend.push({time:nowMin(),reason:val(f,'reason'),prevHours:rep.entries.reduce((a,e)=>a+e.hours,0)});rep.entries=entries;rep.plan=val(f,'plan');rep.blocker=val(f,'blocker')}
+   else{rep={id:'DR-'+String(S.reports.length+1).padStart(4,'0'),emp:u,date:TODAY,time:nowMin(),late:nowMin()>DUE_MIN,entries,plan:val(f,'plan'),blocker:val(f,'blocker'),amend:[]};S.reports=S.reports.filter(r=>!(r.emp===u&&r.date===TODAY));S.reports.push(rep)}
+   entries.forEach(e=>{const t=T(e.task);if(!t)return;t.logged+=e.hours;t.prog=Math.max(e.prog,amend?0:t.prog);if(t.status==='Not started')t.status='In progress'});
+   if(rep.blocker&&!S.blockers.some(b=>b.emp===u&&b.date===TODAY&&b.text===rep.blocker)){const tk=entries.find(e=>T(e.task));S.blockers.push({id:'BL-'+(S.blockers.length+21),emp:u,task:tk?tk.task:'',text:rep.blocker,on:val(f,'on'),date:TODAY,status:'Open',note:''})}
+   log(amend?`Amended daily report: ${val(f,'reason')}`:`Submitted daily report (${entries.reduce((a,e)=>a+e.hours,0)} h)`,entries.map(e=>T(e.task)?.p).find(Boolean));
+   S.ui.repEdit=false;toast(amend?'Amendment saved. The original is kept in the history.':'Report submitted. Task progress updated.');render(true);
+  },amend?'Saving…':'Submitting…');
+ },
+ resolve(f){if(!validate(f,{note:v=>v.length<5?'Describe the resolution':''}))return;const b=S.blockers.find(x=>x.id===f.dataset.id);busy(subBtn(f),()=>{b.status='Resolved';b.note=val(f,'note');log(`Resolved blocker from ${nm(b.emp)}: ${b.note}`,T(b.task)?.p);closeModal();toast('Blocker resolved');repaint()})},
+ 'dwg-upload'(f){
+  const mode=f.dataset.mode,file=f.querySelector('[name=file]').files[0];
+  const rules={file:()=>!file?'Choose the drawing file':!/\.(pdf|dwg|dxf)$/i.test(file.name)?'Upload a PDF, DWG or DXF file':file.size>50*1048576?'The file is larger than 50 MB':'',note:v=>v.length<10?'Describe it in at least 10 characters':''};
+  if(mode==='new'){rules.no=v=>!/^\d{3}-[SL]-\d{3}$/.test(v)?'Use the format 031-S-305':DWG(v)?'This drawing number already exists':'';rules.title=v=>v.length<5?'Enter the drawing title':''}
+  if(!validate(f,rules))return;
+  busy(subBtn(f),()=>{
+   const sub=f.querySelector('[name=submit]')?.checked,note=val(f,'note');let d;
+   if(mode==='new'){d={no:val(f,'no'),title:val(f,'title'),p:val(f,'proj'),s:+val(f,'stage'),rev:0,status:sub?'In review':'Draft',by:me(),chk:val(f,'chk'),date:TODAY,note,rework:{},issue:null,file:file.name,hist:[]};d.hist.push({rev:0,date:TODAY,by:me(),note,file:file.name,result:null});S.dwg.push(d);log(`Uploaded ${d.no} R0${sub?' and submitted it for review':''}`,d.p)}
+   else if(mode==='rev'){d=DWG(f.dataset.id);d.rev++;d.status=sub?'In review':'Draft';d.date=TODAY;d.file=file.name;d.note=note;d.issue=null;d.hist.push({rev:d.rev,date:TODAY,by:me(),note,file:file.name,result:null});log(`Uploaded ${d.no} R${d.rev}${sub?' and submitted it for review':''}`,d.p)}
+   else{d=DWG(f.dataset.id);d.file=file.name;d.date=TODAY;const h=d.hist.at(-1);h.file=file.name;h.note=note;h.date=TODAY;log(`Replaced the file for ${d.no} R${d.rev}`,d.p)}
+   closeModal();toast(`${d.no} R${d.rev} ${d.status==='In review'?'sent to '+nm(d.chk)+' for review':'saved as draft'}`);if(mode==='new')openDrawer(dwgDrawer(d.no));repaint();
+  },'Uploading…',800);
+ },
+ 'dwg-submit'(f){const d=DWG(f.dataset.id);busy(subBtn(f),()=>{d.chk=val(f,'chk');d.status='In review';d.date=TODAY;if(val(f,'note'))d.hist.at(-1).note=val(f,'note');log(`Submitted ${d.no} R${d.rev} to ${nm(d.chk)} for review`,d.p);closeModal();toast(`Sent to ${nm(d.chk)} for review`);repaint()})},
+ 'dwg-issue'(f){if(!validate(f,{to:v=>v.length<3?'Enter who the drawing is issued to':'',tr:v=>!/^TR-\d{3}-\d{2}$/.test(v)?'Use the format TR-031-05':S.dwg.some(x=>x.issue&&x.issue.tr===v)?'This transmittal number is already used':'',date:v=>!v?'Choose the issue date':v>TODAY?'The issue date cannot be in the future':''}))return;const d=DWG(f.dataset.id);busy(subBtn(f),()=>{d.status='Issued';d.issue={date:val(f,'date'),to:val(f,'to'),tr:val(f,'tr')};log(`Issued ${d.no} R${d.rev} to ${d.issue.to} (${d.issue.tr})`,d.p);closeModal();toast(`${d.no} R${d.rev} issued`);repaint()})},
+ decision(f){
+  const dec=f.querySelector('[name=dec]:checked')?.value;
+  if(!validate(f,{dec:()=>!dec?'Choose approve or return for rework':'',comment:v=>dec==='Rework'&&v.length<15?'Tell the preparer what to change (at least 15 characters)':''}))return;
+  const d=DWG(f.dataset.id);
+  busy(subBtn(f),()=>{const h=d.hist.at(-1);h.result=dec;h.rby=me();h.rdate=TODAY;h.comment=val(f,'comment')||null;d.status=dec==='Approved'?'Approved':'Rework';log(`${dec==='Approved'?'Approved':'Requested rework on'} ${d.no} R${d.rev}`,d.p);S.ui.appr=null;toast(dec==='Approved'?`${d.no} R${d.rev} approved and locked`:`${d.no} R${d.rev} returned to ${nm(d.by)}`);repaint()},'Recording…');
+ },
+ 'new-leave'(f){
+  const emp=val(f,'emp'),from=val(f,'from'),to=val(f,'to');
+  if(!validate(f,{emp:v=>!v?'Choose the employee':'',from:v=>!v?'Choose the first day':diff(v,TODAY)<-7?'Leave can be recorded up to 7 days back':'',to:v=>!v?'Choose the last day':v<from?'The last day is before the first day':workDays(from,v)<1?'Choose at least one working day':S.leaves.some(l=>l.emp===emp&&l.status!=='Rejected'&&!(v<l.from||from>l.to))?'This overlaps another leave request':'',reason:v=>v.length<5?'Give a short reason':''}))return;
+  busy(subBtn(f),()=>{const id='LV-'+(Math.max(...S.leaves.map(l=>+l.id.slice(3)))+1);S.leaves.push({id,emp,type:val(f,'type'),from,to,reason:val(f,'reason'),status:'Pending'});log(`Leave request ${id} for ${nm(emp)}, ${plural(workDays(from,to),'day')}`);closeModal();toast(`Leave request sent for ${plural(workDays(from,to),'working day')}`);repaint()},'Sending…');
+ },
+ 'leave-reject'(f){if(!validate(f,{reason:v=>v.length<5?'Give a reason':''}))return;const l=S.leaves.find(x=>x.id===f.dataset.id);busy(subBtn(f),()=>{l.status='Rejected';l.note='Rejected: '+val(f,'reason');log(`Rejected leave ${l.id} for ${nm(l.emp)}`);closeModal();toast(`Leave request rejected`);repaint()})},
+ 'new-expense'(f){if(!validate(f,{date:v=>!v?'Choose the date':v>TODAY?'The date cannot be in the future':diff(v,TODAY)<-60?'Expenses older than 60 days need the accountant':'',amt:v=>{const n=+v;return!v?'Enter the amount':!(n>=1&&n<=500000)?'Enter between ₹1 and ₹5,00,000':''},cat:v=>!v?'Choose a category':'',desc:v=>v.length<5?'Describe the expense':''}))return;busy(subBtn(f),()=>{const id='EX-'+(Math.max(...S.exp.map(x=>+x.id.slice(3)))+1);S.exp.push({id,date:val(f,'date'),cat:val(f,'cat'),desc:val(f,'desc'),amt:Math.round(+val(f,'amt')),by:val(f,'by'),mode:val(f,'mode')});log(`Added expense ${id}: ${inr(+val(f,'amt'))}, ${val(f,'cat')}`);closeModal();toast(`Expense of ${inr(+val(f,'amt'))} recorded`);S.ui.atab='exp';repaint()})},
+ renew(f){const a=S.assets.find(x=>x.id===f.dataset.id);if(!validate(f,{date:v=>!v?'Choose a date':v<=a.renew?'Pick a date after the current renewal':''}))return;busy(subBtn(f),()=>{a.renew=val(f,'date');log(`Renewed ${a.name} until ${fmtY(a.renew)}`);closeModal();toast(`${a.name} renewed until ${fmtY(a.renew)}`);repaint()})},
+ attendance(f){
+  const rules={};EMP.forEach(e=>{if(onLeave(e.id,TODAY))return;rules['in-'+e.id]=v=>['Present','Half day','Site visit'].includes(val(f,'st-'+e.id))&&!v?'Enter the in time':''});
+  if(!validate(f,rules))return;
+  busy(subBtn(f),()=>{let n=0;EMP.forEach(e=>{if(onLeave(e.id,TODAY))return;const st=val(f,'st-'+e.id);S.att[e.id]={st,in:['Absent','On leave'].includes(st)?'':val(f,'in-'+e.id),note:val(f,'note-'+e.id)};n++});log(`Saved attendance for ${fmtW(TODAY)}`);toast(`Attendance saved for ${plural(n,'person','people')}`);repaint()});
+ },
+};
+
+/* ---------- events and start ---------- */
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a||a.disabled)return;const fn=A[a.dataset.act];if(!fn)return;if(a.tagName==='A'||a.tagName==='TR')e.preventDefault();fn(a.dataset,a,e)});
+document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.form)return;e.preventDefault();FORMS[f.dataset.form]?.(f)});
+let deb;
+const clearOne=t=>{if(t.getAttribute&&t.getAttribute('aria-invalid')){t.removeAttribute('aria-invalid');t.closest('.fld')?.querySelector('.err')?.remove()}};
+document.addEventListener('input',e=>{const t=e.target;clearOne(t);
+ if(t.dataset.out)$('#'+t.dataset.out).textContent=t.value+'%';
+ if(t.dataset.f&&t.tagName==='INPUT'&&t.type!=='checkbox'){S.ui[t.dataset.f]=t.value;clearTimeout(deb);deb=setTimeout(refresh,160)}
+ if(t.closest('[data-form="report"]')&&t.name?.startsWith('hours-'))repTotal(t.form);
+});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='role')return;clearOne(t);
+ if(t.dataset.f&&(t.tagName==='SELECT'||t.type==='checkbox')){S.ui[t.dataset.f]=t.type==='checkbox'?(t.checked?'1':''):t.value;if(t.dataset.f==='wdone')S.ui.wdone=t.checked;if(['mper','mp'].includes(t.dataset.f))S.ui.misLoad=true;refresh()}
+ if(t.dataset.chg)CHG[t.dataset.chg]?.(t);
+ if(t.dataset.reveal){const b=$('#'+t.dataset.reveal);if(b)b.hidden=t.value===t.dataset.orig}
+ if(t.name==='contrib'||t.name==='dec'){const b=t.closest('.fld');b?.querySelector('.err')?.remove();b?.querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'))}
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){if(!$('#modal').hidden){closeModal();e.preventDefault()}else if(!$('#drawer').hidden){closeDrawer();e.preventDefault()}else if($('#app').classList.contains('nav-open'))A['nav-close']()}
+ if(e.key==='Tab'){const c=!$('#modal').hidden?$('#modal'):!$('#drawer').hidden?$('#drawer'):$('#app').classList.contains('nav-open')?$('#side'):null;if(!c)return;const fs=$$('a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled])',c).filter(x=>x.offsetParent!==null);if(!fs.length)return;const a=fs[0],z=fs[fs.length-1];if(e.shiftKey&&document.activeElement===a){z.focus();e.preventDefault()}else if(!e.shiftKey&&document.activeElement===z){a.focus();e.preventDefault()}}
+});
+$('#role').addEventListener('change',e=>{S.role=e.target.value;try{localStorage.setItem('structura-role',S.role)}catch(x){}S.ui.tmine=undefined;S.ui.rtab=undefined;S.ui.repEdit=false;S.ui.appr=null;const r=ROLES[S.role];render();toast(`Now viewing as ${nm(r.user)}, ${r.label}`)});
+window.addEventListener('hashchange',()=>render());
+Object.assign(S.ui,DEF,{tmine:undefined});
+render();
+}
+</script>
+</body>
+</html>
